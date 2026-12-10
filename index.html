@@ -7,20 +7,11 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0d1117" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="gate.css" />
+  <script src="gate.js"></script>
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 </head>
 <body>
-<div id="accessGate" class="access-gate" hidden>
-  <div class="access-gate-card">
-    <div class="access-gate-title">輝晶獣 利益シミュレーター</div>
-    <p>このツールは限定公開中です。</p>
-    <label for="accessPhrase">合言葉</label>
-    <input id="accessPhrase" type="password" autocomplete="off" placeholder="合言葉を入力">
-    <button id="accessSubmit" type="button">開く</button>
-    <div id="accessError" class="access-error" aria-live="polite"></div>
-    <p class="access-gate-note">一度認証すると、この端末では次回から入力を省略します。</p>
-  </div>
-</div>
 
   <div class="app">
     <header class="app-header">
@@ -127,6 +118,8 @@
           <div class="chart-note">核価格と現在の設定をもとにした1人あたり期待利益</div>
         </div>
 
+        <a class="explain-link" href="akaji.html"><span>期待値プラスなのに赤字になるのはなぜ？</span><strong>振れ幅と赤字確率の解説 →</strong></a>
+
         <div class="card compact-card battle-log-card">
           <div class="card-title-row"><h2>戦闘ログ</h2><span id="logCount" class="pill">0戦</span></div>
           <div class="battle-log-head"><span>戦闘</span><span>結果</span><span>累積利益</span></div>
@@ -168,7 +161,7 @@
               <p class="about-note">本ツールは個人制作の非公式ツールであり、ゲーム運営・開発元とは関係ありません。</p>
             </div>
           </details>
-          <div class="app-version">DQX 輝晶獣 利益シミュレーター　v7.30</div>
+          <div class="app-version">DQX 輝晶獣 利益シミュレーター　v7.31</div>
         </section>
       </section>
 

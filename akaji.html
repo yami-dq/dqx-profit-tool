@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ドグドラ赤字の正体</title>
+<link rel="stylesheet" href="gate.css">
+<script src="gate.js"></script>
+<meta name="theme-color" content="#1240e0">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=swap">
+<style>
+/* VOICE work: a game-economy risk note, read like a newspaper graphics desk
+   IDEA the datasheet of two machines with the same average output but different tolerances
+   PICTURE two profit distributions on one G axis, red loss zone at left, live from inputs
+   COLOUR white / night #0a0d18, cobalt #1240e0 strip and バンバジャ, orange #e8590c ドグドラ, red loss zone
+   TYPE Noto Sans JP 800 for titles and figures, 400/500 for text
+   LAYOUT strip title, then chart (wide) + inputs (side) on laptop; title, chart, inputs stacked on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#101418,#e8ecf4);--mute:light-dark(#5a6270,#9aa3b5);--rule:light-dark(#dde1ea,#252b3d);--zone:light-dark(#eef2ff,#121831);--cob:light-dark(#1240e0,#6d8dff);--dog:light-dark(#d9480f,#ff8a4c);--loss:light-dark(#c92a2a,#ff6b6b);--losszone:light-dark(#fff0f0,#2a1418);--strip:#1240e0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans JP",system-ui,-apple-system,"Hiragino Sans",sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.strip{background:var(--strip);color:#fff;padding:22px max(5vw,16px) 26px}
+.back{display:inline-flex;align-items:center;min-height:44px;color:#fff;font-weight:700;text-decoration:none;margin:-8px 0 4px}.back:hover{text-decoration:underline}
+.strip{padding-top:max(22px,env(safe-area-inset-top))}
+.strip p{margin:6px 0 0;color:#dfe6ff;max-width:62em}
+h1{font-size:clamp(26px,4vw,42px);line-height:1.15;letter-spacing:-.01em;margin:0;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(20px,2.6vw,26px);line-height:1.3;margin:0 0 10px;font-weight:800;text-wrap:balance}
+h3{font-size:16px;margin:0 0 6px;font-weight:700}
+p{margin:0 0 12px;max-width:68ch}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:10px;margin:0 0 18px}
+.kpi{background:var(--zone);border-radius:8px;padding:12px 14px}
+.kpi span{display:block;font-size:13px;color:var(--mute)}
+.kpi strong{display:block;font-size:clamp(22px,3vw,30px);font-weight:800;line-height:1.2}
+.kpi small{font-size:13px;color:var(--mute)}
+.dogc{color:var(--dog)}.bbc{color:var(--cob)}.lossc{color:var(--loss)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
+.fig{position:relative;min-height:360px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;font-size:13px;fill:var(--mute);font-family:inherit}
+.panel{border:1px solid var(--rule);border-radius:10px;padding:14px}
+.boss{padding:10px 0;border-top:1px solid var(--rule)}.boss:first-child{border-top:0;padding-top:0}
+.boss h3{display:flex;align-items:center;gap:8px}.dot{width:12px;height:12px;border-radius:3px;display:inline-block}
+.row{display:grid;grid-template-columns:5.2em minmax(0,1fr);align-items:center;gap:8px;margin:6px 0}
+.row label{font-size:14px;color:var(--mute)}
+input{font:16px/1.2 inherit;font-family:inherit;width:100%;padding:9px 10px;border:1px solid var(--rule);border-radius:7px;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums;min-height:44px}
+input:focus-visible,button:focus-visible{outline:2px solid var(--cob);outline-offset:2px}
+button{font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:8px 12px;border-radius:7px;border:1px solid var(--cob);background:transparent;color:var(--cob);cursor:pointer;width:100%;margin-top:6px}
+button:hover{background:var(--zone)}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.bars{display:grid;gap:8px;margin-top:10px}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 6.5em;gap:10px;align-items:center;font-size:14px}
+.track{height:18px;background:var(--zone);border-radius:4px;overflow:hidden}
+.fill{height:100%;border-radius:4px}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
+.zoneband{background:var(--zone)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{font-size:13px;color:var(--mute);font-weight:500}
+.scroll{overflow-x:auto}
+.formula{background:var(--zone);border-radius:8px;padding:12px 14px;font-size:15px;margin:10px 0 14px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;margin:0 0 6px}
+ul{margin:0 0 12px;padding-left:1.2em;max-width:68ch}li{margin:4px 0}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fig{min-height:300px}.bar{grid-template-columns:minmax(0,1fr) 6em}.bar .track{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<header class="strip"><div class="wrap">
+<a class="back" href="./">← 培養利益計算に戻る</a>
+<h1 id="title">ドグドラは期待値 +35万G でも、10回に4回は赤字になる</h1>
+<p>利益の平均（期待値）が同じでも、1回あたりの振れ幅はドグドラの方がずっと大きい。原因は「核が高く細胞も高いので、動くお金の量に対して利益が薄い」ことです。</p>
+</div></header>
+
+<section class="band"><div class="wrap">
+<div class="kpis" id="kpis"></div>
+<div class="main">
+<div>
+<div class="legend"><span><span class="dot" style="background:var(--dog)"></span> ドグドラ</span><span><span class="dot" style="background:var(--cob)"></span> バンバジャ</span><span class="lossc">左の赤い範囲＝赤字</span></div>
+<div class="fig" id="distFig"><svg id="dist" role="img" aria-label="1回あたりの利益の分布"></svg></div>
+<p class="note">1回（持ち寄りの餅を全部消化するまで）の利益が、どの値にどれくらいの確率でなるか。山が横に広いほど上振れ・下振れが大きい。赤字確率は全組み合わせを数えた厳密値です。</p>
+</div>
+<form class="panel" id="form" autocomplete="off">
+<div class="boss"><h3><span class="dot" style="background:var(--dog)"></span>ドグドラ（輝晶核）</h3>
+<div class="row"><label for="dCore">核価格</label><input id="dCore" inputmode="numeric" type="number" step="10000"></div>
+<div class="row"><label for="dCell">細胞価格</label><input id="dCell" inputmode="numeric" type="number" step="1000"></div>
+<div class="row"><label for="dMeals">餅の数</label><input id="dMeals" inputmode="numeric" type="number" min="1" max="15"></div>
+<div class="row"><label for="dWipe">全滅率 %</label><input id="dWipe" inputmode="decimal" type="number" min="0" max="30" step="0.5"></div>
+<button type="button" id="loadTool">ツールに保存した輝晶核の価格を読み込む</button></div>
+<div class="boss"><h3><span class="dot" style="background:var(--cob)"></span>バンバジャ</h3>
+<div class="row"><label for="bCore">核価格</label><input id="bCore" inputmode="numeric" type="number" step="10000"></div>
+<div class="row"><label for="bCell">細胞価格</label><input id="bCell" inputmode="numeric" type="number" step="1000"></div>
+<div class="row"><label for="bMeals">餅の数</label><input id="bMeals" inputmode="numeric" type="number" min="1" max="15"></div>
+<div class="row"><label for="bWipe">全滅率 %</label><input id="bWipe" inputmode="decimal" type="number" min="0" max="30" step="0.5"></div>
+<button type="button" id="match">細胞価格を調整して期待値をドグドラと揃える</button>
+<button type="button" id="reset">初期値に戻す</button></div>
+<p class="note" id="srcNote">ドグドラの初期値はツールの初期値（核128万・細胞10.3万・7餅）。バンバジャの価格は説明用の例なので、実際の相場に変えてください。</p>
+</form>
+</div>
+</div></section>
+
+<section class="band zoneband"><div class="wrap">
+<h2>理由1：動くお金が大きいのに、利益はその数％しかない</h2>
+<p id="r1"></p>
+<div class="two">
+<div><h3 class="dogc">ドグドラ</h3><div class="bars" id="flowD"></div></div>
+<div><h3 class="bbc">バンバジャ</h3><div class="bars" id="flowB"></div></div>
+</div>
+<p class="note" id="flowNote"></p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>理由2：1戦の当たり外れだけで、1回分の期待利益を超えてしまう</h2>
+<p id="r2"></p>
+<div class="two">
+<div><h3 class="dogc">ドグドラ</h3><div class="bars" id="swingD"></div></div>
+<div><h3 class="bbc">バンバジャ</h3><div class="bars" id="swingB"></div></div>
+</div>
+</div></section>
+
+<section class="band zoneband"><div class="wrap">
+<h2>理由3：ばらつきは「核価格」に比例し、細胞価格では小さくならない</h2>
+<p>ばらつきの大きさ（標準偏差）は、ドロップの運 × 核の価値で決まります。細胞代は毎回ほぼ決まった額なので、ばらつきには効きません。つまり<strong>期待値が同じなら、核が高い方ほど赤字になりやすい</strong>のです。</p>
+<div class="formula">赤字確率 ≈ Φ( −期待利益 ÷ 標準偏差 )<br>標準偏差 ≈ <span id="sdUnit">0.186</span>核 × √戦闘数 × 核価格 × 0.95（バザー手数料）</div>
+<div class="scroll"><table id="sens"><thead><tr><th></th><th>ドグドラ</th><th>バンバジャ</th></tr></thead><tbody></tbody></table></div>
+<p class="note">Φは標準正規分布の累積確率。表の赤字確率だけは近似ではなく厳密に数えた値です。</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<div class="main" style="grid-template-columns:minmax(0,1fr) minmax(0,.8fr)">
+<div>
+<h2>続ければ平均に近づくが、ドグドラは時間がかかる</h2>
+<div class="legend"><span><span class="dot" style="background:var(--dog)"></span> ドグドラ</span><span><span class="dot" style="background:var(--cob)"></span> バンバジャ</span></div>
+<div class="fig" id="runFig" style="min-height:300px"><svg id="runs" role="img" aria-label="回数ごとの累計赤字確率"></svg></div>
+</div>
+<div>
+<h3>累計で赤字になっている確率</h3>
+<p id="runText"></p>
+<p class="note">各回が独立だとした正規近似。相場の変動は含みません。</p>
+</div>
+</div>
+</div></section>
+
+<section class="band zoneband"><div class="wrap">
+<div class="two">
+<div>
+<h2>実戦での見方</h2>
+<ul>
+<li>比べるときは期待利益だけでなく<strong>利益率（期待利益 ÷ 細胞代）</strong>を見る。利益率が数％しかないと、相場が少し動くだけで期待値ごと消えます。</li>
+<li>1回の結果で判断しない。ドグドラの1回の赤字は「普通に起きる下振れ」の範囲です。</li>
+<li>全滅は1回でも大きい。細胞代だけ払って収入ゼロなので、ドグドラでは全滅数％で期待値がマイナスになります。</li>
+<li>安定させたいなら、細胞をより安く買う・核をより高く売る（モーモン売却で手数料なし）など、利益率そのものを上げるのが一番効きます。</li>
+</ul>
+</div>
+<div>
+<h2>計算の前提</h2>
+<ul>
+<li>ツールと同じモデル：1餅＝4戦・細胞30個、99破片で核1個と交換、バザー手数料5%。</li>
+<li>ツールの平均値（破片54個/戦・核0.1個/戦）から逆算して、1戦の結果は45個 45%・75個 45%・核 10%とした。全滅率を入れると、その分ほかの結果が減る。</li>
+<li>余った破片も「核価格 ÷ 99」の価値として数える（ツールと同じ）。</li>
+<li>核・細胞の価格は1回の中では固定。実際には相場の変動がさらにばらつきを足します。</li>
+</ul>
+</div>
+</div>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF={dCore:1280000,dCell:103000,dMeals:7,dWipe:0,bCore:300000,bCell:22900,bMeals:7,bWipe:0};
+const KEY="akaji-explainer-v1";
+const ids=Object.keys(DEF);
+let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){}
+for(const k of ids)$(k).value=saved[k]??DEF[k];
+function toolKisei(){try{const t=JSON.parse(localStorage.getItem("dqx-profit-v7.7")||"null");const m=t&&t.modes&&t.modes.kisei;if(m&&m.prices&&m.prices.core>0&&m.prices.cell>0)return m}catch(e){}return null}
+function loadTool(){const m=toolKisei();if(!m){$("srcNote").textContent="ツールに保存された輝晶核の価格が見つかりませんでした。設定タブで価格を入れてから試してください。";return false}
+  $("dCore").value=m.prices.core;$("dCell").value=m.prices.cell;$("dMeals").value=Math.max(1,Math.min(15,m.mealRuns||7));
+  $("srcNote").textContent=`ドグドラはツールに保存されている価格（核${(m.prices.core/1e4).toLocaleString("ja-JP")}万・細胞${(m.prices.cell/1e4).toLocaleString("ja-JP")}万・${m.mealRuns}餅）を使っています。バンバジャの価格は説明用の例なので、実際の相場に変えてください。`;return true}
+if(!saved.dCore)loadTool();
+const man=(x,sign=true)=>{const v=Math.round(x/1000)/10;return (sign&&v>0?"+":v<0?"−":"")+Math.abs(v).toLocaleString("ja-JP",{maximumFractionDigits:1})+"万G"};
+const pct=x=>(x*100).toFixed(x<.1?1:0)+"%";
+const erf=x=>{const t=1/(1+.3275911*Math.abs(x)),y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x);return x>=0?y:-y};
+const Phi=z=>.5*(1+erf(z/Math.SQRT2));
+const LF=[0];for(let i=1;i<=200;i++)LF[i]=LF[i-1]+Math.log(i);
+function calc(core,cell,meals,wipe){
+  meals=Math.max(1,Math.min(15,Math.round(meals||1)));core=Math.max(0,core||0);cell=Math.max(0,cell||0);
+  const w=Math.max(0,Math.min(.3,(wipe||0)/100)),N=meals*4,fee=.95;
+  const p=[.45*(1-w),.45*(1-w),.1*(1-w),w],v=[45/99,75/99,1,0],lp=p.map(x=>x>0?Math.log(x):-Infinity);
+  const cost=N*7.5*cell,pts=[];
+  for(let a=0;a<=N;a++)for(let b=0;a+b<=N;b++)for(let c=0;a+b+c<=N;c++){
+    const d=N-a-b-c;if(d>0&&w===0)continue;
+    const l=LF[N]-LF[a]-LF[b]-LF[c]-LF[d]+(a?a*lp[0]:0)+(b?b*lp[1]:0)+(c?c*lp[2]:0)+(d?d*lp[3]:0);
+    pts.push([(a*v[0]+b*v[1]+c)*core*fee-cost,Math.exp(l)]);
+  }
+  pts.sort((x,y)=>x[0]-y[0]);
+  let E=0,loss=0;for(const[x,q]of pts){E+=x*q;if(x<0)loss+=q}
+  let V=0;for(const[x,q]of pts)V+=(x-E)**2*q;
+  const qt=t=>{let s=0;for(const[x,q]of pts){s+=q;if(s>=t)return x}return pts[pts.length-1][0]};
+  const m1=p.reduce((s,x,i)=>s+x*v[i],0),s1=Math.sqrt(p.reduce((s,x,i)=>s+x*v[i]**2,0)-m1**2);
+  const unit=core*fee;
+  return{core,cell,meals,w,N,cost,sales:E+cost,E,sd:Math.sqrt(V),loss,p10:qt(.1),p90:qt(.9),pts,m1,s1,unit,
+    swing:30/99*unit,coreUp:(1-m1)*unit,wipeLoss:m1*unit,cellPer:7.5*cell,
+    beCore:cost/(N*m1*fee),beCell:N*m1*unit/(N*7.5)};
+}
+let D,B;
+function cssv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+function drawDist(){
+  const s=$("dist"),W=s.clientWidth,H=s.clientHeight;if(!W||!H||!D)return;
+  const L=12,R=12,T=26,Bm=34,narrow=W<520;
+  let lo=Math.min(D.E-3.2*D.sd,B.E-3.2*B.sd,-1e5),hi=Math.max(D.E+3.2*D.sd,B.E+3.2*B.sd,1e5);
+  const sx=x=>L+(x-lo)/(hi-lo)*(W-L-R),n=Math.max(80,Math.min(260,Math.round(W/3)));
+  const dens=r=>{const bw=(hi-lo)/n,bins=new Float64Array(n);for(const[x,q]of r.pts){const i=Math.floor((x-lo)/bw);if(i>=0&&i<n)bins[i]+=q}
+    const h=Math.max(1.2,r.sd/bw/6),out=new Float64Array(n),k=Math.ceil(h*3);
+    for(let i=0;i<n;i++){let s=0,z=0;for(let j=-k;j<=k;j++){const g=Math.exp(-(j*j)/(2*h*h));z+=g;if(i+j>=0&&i+j<n)s+=bins[i+j]*g}out[i]=s/z/bw}return{out,bw}};
+  const dd=dens(D),db=dens(B);const ymax=Math.max(...dd.out,...db.out)*1.08;
+  const sy=y=>H-Bm-y/ymax*(H-Bm-T);
+  const path=(o,bw)=>{let d=`M${sx(lo)},${sy(0)}`;for(let i=0;i<n;i++)d+=`L${sx(lo+(i+.5)*bw).toFixed(1)},${sy(o[i]).toFixed(1)}`;return d+`L${sx(hi)},${sy(0)}Z`};
+  const x0=sx(0);let g=`<defs><clipPath id="lz"><rect x="0" y="0" width="${x0}" height="${H}"/></clipPath></defs>`;
+  g+=`<rect x="${L}" y="${T-6}" width="${Math.max(0,x0-L)}" height="${H-Bm-T+6}" fill="${cssv("--losszone")}"/>`;
+  g+=`<text x="${L+6}" y="${T+10}" style="fill:${cssv("--loss")};font-weight:700">赤字</text>`;
+  const step=[1e5,2e5,5e5,1e6,2e6,5e6].find(s=>(hi-lo)/s<=(narrow?5:9))||1e7;
+  for(let t=Math.ceil(lo/step)*step;t<=hi;t+=step){const X=sx(t);g+=`<line x1="${X}" x2="${X}" y1="${H-Bm}" y2="${H-Bm+5}" stroke="${cssv("--mute")}"/><text x="${X}" y="${H-Bm+20}" text-anchor="middle">${t===0?"0":(t/1e4).toLocaleString("ja-JP")+(narrow?"":"万")}</text>`}
+  g+=`<line x1="${L}" x2="${W-R}" y1="${H-Bm}" y2="${H-Bm}" stroke="${cssv("--rule")}"/>`;
+  for(const[r,o,col]of[[D,dd,"--dog"],[B,db,"--cob"]]){const c=cssv(col),d=path(o.out,o.bw);
+    g+=`<path d="${d}" fill="${c}" fill-opacity=".14" stroke="${c}" stroke-width="2.5"/><path d="${d}" fill="${c}" fill-opacity=".38" clip-path="url(#lz)" stroke="none"/>`;}
+  g+=`<line x1="${x0}" x2="${x0}" y1="${T-6}" y2="${H-Bm}" stroke="${cssv("--loss")}" stroke-width="1.5"/>`;
+  const lab=(r,o,col,dy)=>{let im=0;for(let i=1;i<n;i++)if(o.out[i]>o.out[im])im=i;const X=sx(lo+(im+.5)*o.bw),Y=sy(o.out[im]);
+    const txt=`${col==="--dog"?"ドグドラ":"バンバジャ"} 赤字${pct(r.loss)}`;const anchor=X>W*.7?"end":X<W*.3?"start":"middle";
+    return`<text x="${X}" y="${Math.max(T+4,Y-8+dy)}" text-anchor="${anchor}" style="fill:${cssv(col)};font-weight:700;font-size:14px">${txt}</text>`};
+  g+=lab(B,db,"--cob",0)+lab(D,dd,"--dog",0);
+  const xe=sx(D.E);g+=`<line x1="${xe}" x2="${xe}" y1="${T+18}" y2="${H-Bm}" stroke="${cssv("--ink")}" stroke-dasharray="4 4" opacity=".55"/><text x="${xe+6}" y="${H-Bm-8}">期待値</text>`;
+  g+=`<text x="${W-R}" y="${T+10}" text-anchor="end">横軸：1回の利益（万G）</text>`;
+  s.innerHTML=g;
+}
+function drawRuns(){
+  const s=$("runs"),W=s.clientWidth,H=s.clientHeight;if(!W||!H||!D)return;
+  const L=44,R=16,T=12,Bm=34,K=30,narrow=W<520;
+  const sx=k=>L+(k-1)/(K-1)*(W-L-R),ymax=Math.max(.5,Math.ceil(Math.max(D.loss,B.loss)*10)/10),sy=y=>T+(1-y/ymax)*(H-T-Bm);
+  let g="";for(let y=0;y<=ymax+1e-9;y+=.1){g+=`<line x1="${L}" x2="${W-R}" y1="${sy(y)}" y2="${sy(y)}" stroke="${cssv("--rule")}"/><text x="${L-6}" y="${sy(y)+4}" text-anchor="end">${Math.round(y*100)}%</text>`}
+  for(const k of[1,5,10,15,20,25,30]){if(narrow&&(k===5||k===15||k===25))continue;g+=`<text x="${sx(k)}" y="${H-Bm+18}" text-anchor="middle">${k}</text>`}
+  g+=`<text x="${W-R}" y="${H-2}" text-anchor="end">続けた回数</text>`;
+  for(const[r,col]of[[D,"--dog"],[B,"--cob"]]){let d="";for(let k=1;k<=K;k++){const y=k===1?r.loss:Phi(-r.E*Math.sqrt(k)/(r.sd||1));d+=(k===1?"M":"L")+sx(k).toFixed(1)+","+sy(y).toFixed(1)}
+    g+=`<path d="${d}" fill="none" stroke="${cssv(col)}" stroke-width="3" stroke-linejoin="round"/>`}
+  s.innerHTML=g;
+}
+function needRuns(r,target){if(r.E<=0)return Infinity;for(let k=1;k<=999;k++)if(Phi(-r.E*Math.sqrt(k)/r.sd)<=target)return k;return Infinity}
+function bars(el,rows,max){$(el).innerHTML=rows.map(([name,val,col])=>`<div class="bar"><span>${name}</span><div class="track"><div class="fill" style="width:${Math.max(.5,Math.abs(val)/max*100)}%;background:var(${col})"></div></div><span class="v">${man(val,false)}</span></div>`).join("")}
+function update(){
+  const g=k=>parseFloat($(k).value);
+  D=calc(g("dCore"),g("dCell"),g("dMeals"),g("dWipe"));B=calc(g("bCore"),g("bCell"),g("bMeals"),g("bWipe"));
+  try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(ids.map(k=>[k,$(k).value]))))}catch(e){}
+  const n10=Math.round(D.loss*10);
+  $("title").textContent=D.E<=0?`ドグドラは期待値 ${man(D.E)}。続けるほど赤字になる`:n10>=1?`ドグドラは期待値 ${man(D.E)} でも、10回に${n10}回は赤字になる`:`ドグドラは期待値 ${man(D.E)}。赤字になるのは${pct(D.loss)}`;
+  $("r1").innerHTML=`1回の利益は「売上 − 細胞代」です。ドグドラは1回で売上 約${man(D.sales,false)}・細胞代 ${man(D.cost,false)}が動き、利益はその差の${man(D.E,false)}（細胞代の${(D.E/D.cost*100).toFixed(1)}%）。<strong>動く額が大きく利益率が低いほど、少しの下振れで赤字に届きます。</strong>`;
+  const big=[D.swing,D.coreUp,D.wipeLoss].filter(x=>x>=D.E*.9).length;
+  $("r2").innerHTML=`ドロップは45個・75個・核のどれか。どれが出るかの差を金額にすると下の通りです。`+(D.E>0&&big>0?`ドグドラでは<strong>1戦ぶんの差だけで、${D.N}戦まるごとの期待利益（${man(D.E,false)}）と同じかそれ以上</strong>のものがあります。数戦の偏りで結果がひっくり返るのはこのためです。`:`この価格だと1戦の差は1回分の期待利益より小さく、数戦の偏りではひっくり返りにくくなっています。`);
+  $("kpis").innerHTML=[
+    ["ドグドラの赤字確率",pct(D.loss),"lossc",`期待値 ${man(D.E)}`],
+    ["バンバジャの赤字確率",pct(B.loss),"bbc",`期待値 ${man(B.E)}`],
+    ["ドグドラの振れ幅（±1σ）","±"+man(D.sd,false),"dogc",`下位10% ${man(D.p10)} / 上位10% ${man(D.p90)}`],
+    ["バンバジャの振れ幅（±1σ）","±"+man(B.sd,false),"bbc",`下位10% ${man(B.p10)} / 上位10% ${man(B.p90)}`]
+  ].map(([a,b,c,d])=>`<div class="kpi"><span>${a}</span><strong class="${c} num">${b}</strong><small class="num">${d}</small></div>`).join("");
+  const fmax=Math.max(D.sales,D.cost,B.sales,B.cost);
+  bars("flowD",[["売上（期待値）",D.sales,"--dog"],["細胞代",D.cost,"--mute"],["利益（期待値）",D.E,"--loss"]],fmax);
+  bars("flowB",[["売上（期待値）",B.sales,"--cob"],["細胞代",B.cost,"--mute"],["利益（期待値）",B.E,"--loss"]],fmax);
+  $("flowNote").textContent=`利益率（期待利益 ÷ 細胞代）：ドグドラ ${(D.E/D.cost*100).toFixed(1)}%、バンバジャ ${(B.E/B.cost*100).toFixed(1)}%。売上が${Math.abs(D.E/D.sales*100).toFixed(1)}%減るだけでドグドラの期待利益は消えます。`;
+  const smax=Math.max(D.swing,D.coreUp,D.wipeLoss,Math.abs(D.E),B.swing,B.coreUp,B.wipeLoss,Math.abs(B.E));
+  bars("swingD",[[`1回(${D.N}戦)の期待利益`,D.E,"--loss"],["45個と75個の差",D.swing,"--dog"],["核ドロップの上振れ",D.coreUp,"--dog"],["全滅1回の損",D.wipeLoss,"--dog"]],smax);
+  bars("swingB",[[`1回(${B.N}戦)の期待利益`,B.E,"--loss"],["45個と75個の差",B.swing,"--cob"],["核ドロップの上振れ",B.coreUp,"--cob"],["全滅1回の損",B.wipeLoss,"--cob"]],smax);
+  $("sdUnit").textContent=D.s1.toFixed(3);
+  const cells=(f,o={})=>[f(D),f(B)].map(x=>`<td>${x}</td>`).join("");
+  const sign=x=>(x>=0?"+":"−")+Math.abs(x*100).toFixed(1)+"%";
+  $("sens").tBodies[0].innerHTML=[
+    ["期待利益",r=>man(r.E)],["標準偏差（1回）",r=>"±"+man(r.sd,false)],["期待利益 ÷ 標準偏差",r=>(r.E/r.sd).toFixed(2)],
+    ["赤字確率（厳密）",r=>pct(r.loss)],["黒字限界の核価格",r=>`${man(r.beCore,false)}（${sign(r.beCore/r.core-1)}）`],["黒字限界の細胞価格",r=>`${man(r.beCell,false)}（${sign(r.beCell/r.cell-1)}）`]
+  ].map(([n,f])=>`<tr><td>${n}</td>${cells(f)}</tr>`).join("");
+  const nd=needRuns(D,.1),nb=needRuns(B,.1);
+  const say=(name,n)=>n===Infinity?`${name}は期待値がマイナスなので、続けるほど赤字が確実になります。`:n<=1?`${name}は1回目から赤字確率10%以下です。`:`${name}は約${n}回続けて、ようやく累計の赤字確率が10%を切ります（約${n*(name==="ドグドラ"?D.N:B.N)}戦）。`;
+  $("runText").textContent=say("ドグドラ",nd)+" "+say("バンバジャ",nb);
+  drawDist();drawRuns();
+}
+$("form").addEventListener("input",update);
+$("match").addEventListener("click",()=>{const g=k=>parseFloat($(k).value);const b=calc(g("bCore"),g("bCell"),g("bMeals"),g("bWipe"));
+  const cell=(b.sales-D.E)/(b.N*7.5);$("bCell").value=Math.max(0,Math.round(cell/100)*100);update()});
+$("loadTool").addEventListener("click",()=>{loadTool();update()});
+$("reset").addEventListener("click",()=>{for(const k of ids)$(k).value=DEF[k];update()});
+const ro1=new ResizeObserver(drawDist);ro1.observe($("distFig"));
+const ro2=new ResizeObserver(drawRuns);ro2.observe($("runFig"));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{drawDist();drawRuns()});
+new MutationObserver(()=>{drawDist();drawRuns()}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+update();
+}
+</script>
+</body>
+</html>

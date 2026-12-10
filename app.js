@@ -1,28 +1,3 @@
-// v7.30 lightweight access gate.
-// Change ACCESS_PHRASE to rotate the Discord passphrase.
-// This is client-side only; it is a sharing deterrent, not strong authentication.
-const ACCESS_PHRASE="kakera";
-const ACCESS_KEY="dqx-profit-access-v1";
-function initAccessGate(){
-  const gate=document.getElementById("accessGate"),input=document.getElementById("accessPhrase");
-  const submit=document.getElementById("accessSubmit"),error=document.getElementById("accessError");
-  if(!gate||!input||!submit)return;
-  if(localStorage.getItem(ACCESS_KEY)==="ok"){gate.hidden=true;return;}
-  gate.hidden=false;document.documentElement.classList.add("access-locked");
-  const tryOpen=()=>{
-    if(input.value===ACCESS_PHRASE){
-      localStorage.setItem(ACCESS_KEY,"ok");
-      gate.hidden=true;document.documentElement.classList.remove("access-locked");
-      input.value="";error.textContent="";
-    }else{error.textContent="合言葉が違います。";input.select();}
-  };
-  submit.addEventListener("click",tryOpen);
-  input.addEventListener("keydown",e=>{if(e.key==="Enter")tryOpen();});
-  setTimeout(()=>input.focus(),0);
-}
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initAccessGate);
-else initAccessGate();
-
 const STORAGE_KEY = "dqx-profit-v7.7";
 const PREV75_KEY = "dqx-profit-v7.5";
 const PREV74_KEY = "dqx-profit-v7.4";
