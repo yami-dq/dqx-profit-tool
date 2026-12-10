@@ -234,16 +234,24 @@ function renderBattleLog(){
   }).join("");
 }
 
+// v7.33: グラフの色もスマホのライト/ダーク設定に合わせる
+const LIGHT_MQ=window.matchMedia?matchMedia("(prefers-color-scheme: light)"):null;
+function chartColors(){
+  return LIGHT_MQ&&LIGHT_MQ.matches
+    ?{bg:"#ffffff",grid:"#d8dee4",grid2:"#c4ccd4",muted:"#59636e",red:"#cf222e",warn:"#9a6700",blue:"#0969da",green:"#1a7f37",text:"#1f2328",zero:"#8c959f",empty:"#eef1f4",panel:"#ffffff",strong:"#1f2328",danger:"#cf222e",gold:"#bf8700",purple:"#8250df"}
+    :{bg:"#0d1117",grid:"#30363d",grid2:"#484f58",muted:"#8b949e",red:"#f85149",warn:"#d29922",blue:"#58a6ff",green:"#3fb950",text:"#e6edf3",zero:"#6e7681",empty:"#21262d",panel:"#161b22",strong:"#f0f6fc",danger:"#ff7b72",gold:"#f2cc60",purple:"#a371f7"};
+}
 function renderDropPieChart(){
+  const C=chartColors();
   const canvas=document.getElementById("dropPieChart"), legend=document.getElementById("dropPieLegend"), badge=document.getElementById("dropChartCount");
   if(!canvas || !legend || !badge) return;
   const c=counts(), total=currentMode().drops.length;
   badge.textContent=`${total}戦`;
   const items=[
-    {key:"45",label:"45個",value:c["45"],color:"#58a6ff"},
-    {key:"75",label:"75個",value:c["75"],color:"#a371f7"},
-    {key:"core",label:"核",value:c.core,color:"#f2cc60"},
-    {key:"wipe",label:"全滅",value:c.wipe,color:"#ff7b72"}
+    {key:"45",label:"45個",value:c["45"],color:C.blue},
+    {key:"75",label:"75個",value:c["75"],color:C.purple},
+    {key:"core",label:"核",value:c.core,color:C.gold},
+    {key:"wipe",label:"全滅",value:c.wipe,color:C.danger}
   ];
   legend.innerHTML=items.map(x=>{
     const pct=total?x.value/total*100:0;
@@ -258,7 +266,7 @@ function renderDropPieChart(){
   const cx=cssSize/2,cy=cssSize/2,r=cssSize*.39,inner=r*.57;
   if(!total){
     ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.arc(cx,cy,inner,0,Math.PI*2,true);
-    ctx.fillStyle="#21262d";ctx.fill("evenodd");
+    ctx.fillStyle=C.empty;ctx.fill("evenodd");
   }else{
     let start=-Math.PI/2;
     items.forEach(x=>{
@@ -267,19 +275,20 @@ function renderDropPieChart(){
       ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,start,end);ctx.closePath();ctx.fillStyle=x.color;ctx.fill();
       start=end;
     });
-    ctx.beginPath();ctx.arc(cx,cy,inner,0,Math.PI*2);ctx.fillStyle="#161b22";ctx.fill();
+    ctx.beginPath();ctx.arc(cx,cy,inner,0,Math.PI*2);ctx.fillStyle=C.panel;ctx.fill();
   }
   ctx.textAlign="center";ctx.textBaseline="middle";
-  ctx.fillStyle="#f0f6fc";ctx.font="800 28px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";
+  ctx.fillStyle=C.strong;ctx.font="800 28px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";
   ctx.fillText(`${total}`,cx,cy-7);
-  ctx.fillStyle="#8b949e";ctx.font="600 12px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";
+  ctx.fillStyle=C.muted;ctx.font="600 12px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";
   ctx.fillText("戦闘",cx,cy+18);
 }
 
 function drawPriceProfitChart(){
+  const C=chartColors();
   const canvas=priceProfitChart, mode=currentMode();
   const W=720,H=460,L=78,R=28,T=34,B=82,ctx=prepareCanvas(canvas,W,H);
-  ctx.clearRect(0,0,W,H);ctx.fillStyle="#0d1117";ctx.fillRect(0,0,W,H);
+  ctx.clearRect(0,0,W,H);ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
   const breakEven=cellLimitForProfit(0), current=mode.prices.cell, targetCell=cellLimitForProfit(mode.targetProfit);
   // 輝晶核（ドグ）は重要な3価格が近接しやすいため、その範囲を自動ズームする。
   let xMin=0, xMax;
@@ -299,28 +308,28 @@ function drawPriceProfitChart(){
   const pts=[];for(let i=0;i<=80;i++){const x=xMin+(xMax-xMin)*i/80;pts.push([x,calcExpectedProfit(x)]);}
   const ys=pts.map(p=>p[1]).concat([0,mode.targetProfit]);let yMin=Math.min(...ys),yMax=Math.max(...ys);const pad=Math.max((yMax-yMin)*.12,100000);yMin-=pad;yMax+=pad;
   const sx=x=>L+(x-xMin)/(xMax-xMin)*(W-L-R), sy=y=>T+(yMax-y)/(yMax-yMin)*(H-T-B);
-  ctx.font="400 16px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.lineWidth=1;ctx.strokeStyle="#30363d";ctx.fillStyle="#8b949e";
+  ctx.font="400 16px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.lineWidth=1;ctx.strokeStyle=C.grid;ctx.fillStyle=C.muted;
   for(let i=0;i<=4;i++){const y=yMin+(yMax-yMin)*i/4,py=sy(y);ctx.beginPath();ctx.moveTo(L,py);ctx.lineTo(W-R,py);ctx.stroke();ctx.textAlign="right";ctx.fillText(`${Math.round(y/10000)}`,L-10,py+7);}
   // 細胞価格は1万G刻みの補助グリッドで位置を読めるようにする。通常の数値ラベルは表示しない。
-  ctx.save();ctx.strokeStyle="#484f58";ctx.lineWidth=1.35;
+  ctx.save();ctx.strokeStyle=C.grid2;ctx.lineWidth=1.35;
   const xSpan=xMax-xMin, xGridStep=xSpan<=60000?10000:xSpan<=120000?20000:40000;
   for(let x=Math.ceil(xMin/xGridStep)*xGridStep;x<=xMax;x+=xGridStep){const px=sx(x);ctx.beginPath();ctx.moveTo(px,T);ctx.lineTo(px,H-B);ctx.stroke();}
   ctx.restore();
   // 横軸の端点だけ通常目盛りとして表示する（単位は軸ラベル側）。
-  ctx.fillStyle="#8b949e";ctx.font="400 16px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";
+  ctx.fillStyle=C.muted;ctx.font="400 16px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";
   ctx.textAlign="center";ctx.fillText(Number((xMin/10000).toFixed(0)).toString(),sx(xMin),H-B+28);ctx.fillText(Number((xMax/10000).toFixed(0)).toString(),sx(xMax),H-B+28);
   const drawHLine=(value,color,dash=[],xEnd=W-R)=>{if(value<yMin||value>yMax)return;ctx.save();ctx.strokeStyle=color;ctx.setLineDash(dash);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(L,sy(value));ctx.lineTo(xEnd,sy(value));ctx.stroke();ctx.restore();};
   // Horizontal threshold guides stop at their own price intersections.
-  if(Number.isFinite(breakEven)&&breakEven>=xMin&&breakEven<=xMax) drawHLine(0,"#f85149",[8,6],sx(breakEven));
-  if(Number.isFinite(targetCell)&&targetCell>=xMin&&targetCell<=xMax) drawHLine(mode.targetProfit,"#d29922",[8,6],sx(targetCell));
+  if(Number.isFinite(breakEven)&&breakEven>=xMin&&breakEven<=xMax) drawHLine(0,C.red,[8,6],sx(breakEven));
+  if(Number.isFinite(targetCell)&&targetCell>=xMin&&targetCell<=xMax) drawHLine(mode.targetProfit,C.warn,[8,6],sx(targetCell));
   // 利益軸の補助値。軸目盛りと重ならないようプロット領域の内側に置く。
   if(yMin<=0&&yMax>=0){
-    ctx.fillStyle="#f85149";ctx.font="600 16px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="left";
+    ctx.fillStyle=C.red;ctx.font="600 16px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="left";
     ctx.fillText("0",L+8,sy(0)+20);
   }
   if(mode.targetProfit>=yMin&&mode.targetProfit<=yMax){
     const targetLabel=Number((mode.targetProfit/10000).toFixed(2)).toString();
-    ctx.fillStyle="#d29922";ctx.font="600 16px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="left";
+    ctx.fillStyle=C.warn;ctx.font="600 16px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="left";
     ctx.fillText(targetLabel,L+8,sy(mode.targetProfit)-10);
   }
   // 重要価格ラベルは原則同じ高さ。実際の文字幅が衝突する場合だけ段違いにする。
@@ -341,44 +350,44 @@ function drawPriceProfitChart(){
   const priceLabelY=v=>H-B+28+(labelRow.get(v)||0)*22;
   if(Number.isFinite(targetCell)&&targetCell>=xMin&&targetCell<=xMax&&mode.targetProfit>=yMin&&mode.targetProfit<=yMax){
     const tx=sx(targetCell), ty=sy(mode.targetProfit);
-    ctx.save();ctx.strokeStyle="#d29922";ctx.lineWidth=2;ctx.setLineDash([6,6]);ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(tx,H-B);ctx.stroke();ctx.restore();
-    ctx.fillStyle="#d29922";ctx.font="600 16px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="center";
+    ctx.save();ctx.strokeStyle=C.warn;ctx.lineWidth=2;ctx.setLineDash([6,6]);ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(tx,H-B);ctx.stroke();ctx.restore();
+    ctx.fillStyle=C.warn;ctx.font="600 16px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="center";
     ctx.fillText(Number((targetCell/10000).toFixed(2)).toString(),tx,priceLabelY(targetCell));
   }
   // 黒字限界（利益0）から価格軸へ赤い縦破線と価格ラベル。
   if(Number.isFinite(breakEven)&&breakEven>=xMin&&breakEven<=xMax&&yMin<=0&&yMax>=0){
     const bx=sx(breakEven), by=sy(0);
-    ctx.save();ctx.strokeStyle="#f85149";ctx.lineWidth=2;ctx.setLineDash([6,6]);ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx,H-B);ctx.stroke();ctx.restore();
-    ctx.fillStyle="#f85149";ctx.font="600 16px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="center";
+    ctx.save();ctx.strokeStyle=C.red;ctx.lineWidth=2;ctx.setLineDash([6,6]);ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx,H-B);ctx.stroke();ctx.restore();
+    ctx.fillStyle=C.red;ctx.font="600 16px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="center";
     ctx.fillText(Number((breakEven/10000).toFixed(2)).toString(),bx,priceLabelY(breakEven));
   }
-  ctx.strokeStyle="#58a6ff";ctx.lineWidth=5;ctx.lineJoin="round";ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(sx(x),sy(y)):ctx.moveTo(sx(x),sy(y)));ctx.stroke();
+  ctx.strokeStyle=C.blue;ctx.lineWidth=5;ctx.lineJoin="round";ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(sx(x),sy(y)):ctx.moveTo(sx(x),sy(y)));ctx.stroke();
   if(current>=xMin&&current<=xMax){
     const cx=sx(current), currentExpected=calcExpectedProfit(current), cy=sy(currentExpected);
     // Current price: vertical guide plus horizontal guide from the y-axis to the blue point.
-    ctx.save();ctx.strokeStyle="#3fb950";ctx.lineWidth=2;ctx.setLineDash([5,5]);
+    ctx.save();ctx.strokeStyle=C.green;ctx.lineWidth=2;ctx.setLineDash([5,5]);
     if(currentExpected>=yMin&&currentExpected<=yMax){
       // Current price guide is an L shape from the blue point: left to y-axis and down to x-axis.
       ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx,H-B);ctx.stroke();
       ctx.beginPath();ctx.moveTo(L,cy);ctx.lineTo(cx,cy);ctx.stroke();
     }
     ctx.restore();
-    ctx.fillStyle="#3fb950";ctx.font="600 16px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="center";
+    ctx.fillStyle=C.green;ctx.font="600 16px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="center";
     ctx.fillText(Number((current/10000).toFixed(2)).toString(),cx,priceLabelY(current));
   }
-  ctx.fillStyle="#e6edf3";ctx.font="600 22px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="left";ctx.fillText(`${mode.label} / ${mode.mealRuns}餅`,L,T-8);
-  ctx.fillStyle="#8b949e";ctx.font="400 18px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="center";ctx.fillText("細胞価格（万G）",(L+W-R)/2,H-8);ctx.save();ctx.translate(20,(T+H-B)/2);ctx.rotate(-Math.PI/2);ctx.fillText("期待利益（万G）",0,0);ctx.restore();
+  ctx.fillStyle=C.text;ctx.font="600 22px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="left";ctx.fillText(`${mode.label} / ${mode.mealRuns}餅`,L,T-8);
+  ctx.fillStyle=C.muted;ctx.font="400 18px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="center";ctx.fillText("細胞価格（万G）",(L+W-R)/2,H-8);ctx.save();ctx.translate(20,(T+H-B)/2);ctx.rotate(-Math.PI/2);ctx.fillText("期待利益（万G）",0,0);ctx.restore();
   // 破線の意味と価格は上部カードで示す。グラフ内は現在価格での期待利益だけを強調する。
   if(current>=xMin&&current<=xMax){
     const currentExpected=calcExpectedProfit(current);
     const px=sx(current), py=sy(currentExpected);
-    ctx.fillStyle="#58a6ff";ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fill();
-    ctx.font="600 16px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign=px>W*0.62?"right":"left";ctx.fillStyle="#e6edf3";
+    ctx.fillStyle=C.blue;ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fill();
+    ctx.font="600 16px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign=px>W*0.62?"right":"left";ctx.fillStyle=C.text;
     const tx=px>W*0.62?px-12:px+12;
     const ty=Math.max(T+22,Math.min(H-B-12,py-12));
     ctx.fillText(`期待利益 ${currentExpected>=0?"+":"−"}${yen.format(Math.abs(Math.round(currentExpected)))}G`,tx,ty);
   }
-  ctx.fillStyle="#58a6ff";ctx.font="400 15px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="right";ctx.fillText(`核 ${yen.format(mode.prices.core)}G`,W-R,T+18);
+  ctx.fillStyle=C.blue;ctx.font="400 15px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="right";ctx.fillText(`核 ${yen.format(mode.prices.core)}G`,W-R,T+18);
 }
 function expectedProfitPerBattle(mode=currentMode()){
   const m=expectedModel();
@@ -393,9 +402,10 @@ function prepareCanvas(canvas,logicalW,logicalH){
   return ctx;
 }
 function drawRunProfitChart(){
+  const C=chartColors();
   const canvas=runProfitChart,mode=currentMode();
   const W=720,H=400,L=78,R=28,T=34,B=58,ctx=prepareCanvas(canvas,W,H);
-  ctx.clearRect(0,0,W,H);ctx.fillStyle="#0d1117";ctx.fillRect(0,0,W,H);
+  ctx.clearRect(0,0,W,H);ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
   const battles=battleRecords(mode.drops); let total=0;
   const actual=[[0,0]]; battles.forEach((b,i)=>{total+=battleProfit(b,mode);actual.push([i+1,total]);});
   const n=Math.max(1,battles.length), epb=expectedProfitPerBattle(mode);
@@ -403,24 +413,24 @@ function drawRunProfitChart(){
   const vals=actual.concat(expected).map(p=>p[1]).concat([0]); let yMin=Math.min(...vals),yMax=Math.max(...vals);
   const pad=Math.max((yMax-yMin)*.15,100000);yMin-=pad;yMax+=pad;
   const sy=y=>T+(yMax-y)/(yMax-yMin)*(H-T-B);
-  ctx.font="400 18px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.strokeStyle="#30363d";ctx.fillStyle="#8b949e";ctx.lineWidth=1;
+  ctx.font="400 18px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.strokeStyle=C.grid;ctx.fillStyle=C.muted;ctx.lineWidth=1;
   for(let i=0;i<=4;i++){const y=yMin+(yMax-yMin)*i/4,py=sy(y);ctx.beginPath();ctx.moveTo(L,py);ctx.lineTo(W-R,py);ctx.stroke();ctx.textAlign="right";ctx.fillText(`${Math.round(y/10000)}万`,L-9,py+6);}
   // 戦闘数は意味のある4戦刻みで固定（0,4,8,12...）。末尾が4の倍数でなくても軸範囲は次の4戦まで確保する。
   const xAxisMax=Math.max(4,Math.ceil(n/4)*4);
   const sx=x=>L+x/xAxisMax*(W-L-R);
   for(let x=0;x<=xAxisMax;x+=4){const px=sx(x);ctx.beginPath();ctx.moveTo(px,T);ctx.lineTo(px,H-B);ctx.stroke();ctx.textAlign="center";ctx.fillText(x,px,H-B+27);}
-  if(yMin<=0&&yMax>=0){ctx.strokeStyle="#6e7681";ctx.setLineDash([5,5]);ctx.beginPath();ctx.moveTo(L,sy(0));ctx.lineTo(W-R,sy(0));ctx.stroke();ctx.setLineDash([]);}
-  ctx.strokeStyle="#8b949e";ctx.lineWidth=3;ctx.setLineDash([9,7]);ctx.beginPath();expected.forEach(([x,y],i)=>i?ctx.lineTo(sx(x),sy(y)):ctx.moveTo(sx(x),sy(y)));ctx.stroke();ctx.setLineDash([]);
-  if(battles.length){ctx.strokeStyle="#58a6ff";ctx.lineWidth=5;ctx.lineJoin="round";ctx.beginPath();actual.forEach(([x,y],i)=>i?ctx.lineTo(sx(x),sy(y)):ctx.moveTo(sx(x),sy(y)));ctx.stroke();}
+  if(yMin<=0&&yMax>=0){ctx.strokeStyle=C.zero;ctx.setLineDash([5,5]);ctx.beginPath();ctx.moveTo(L,sy(0));ctx.lineTo(W-R,sy(0));ctx.stroke();ctx.setLineDash([]);}
+  ctx.strokeStyle=C.muted;ctx.lineWidth=3;ctx.setLineDash([9,7]);ctx.beginPath();expected.forEach(([x,y],i)=>i?ctx.lineTo(sx(x),sy(y)):ctx.moveTo(sx(x),sy(y)));ctx.stroke();ctx.setLineDash([]);
+  if(battles.length){ctx.strokeStyle=C.blue;ctx.lineWidth=5;ctx.lineJoin="round";ctx.beginPath();actual.forEach(([x,y],i)=>i?ctx.lineTo(sx(x),sy(y)):ctx.moveTo(sx(x),sy(y)));ctx.stroke();}
   // 最新実利益から利益軸へ青い水平破線。交点には万円単位の数字だけを表示。
   if(battles.length){
     const [lastX,lastY]=actual[actual.length-1],px=sx(lastX),py=sy(lastY);
-    ctx.save();ctx.strokeStyle="#58a6ff";ctx.lineWidth=1.5;ctx.setLineDash([5,5]);ctx.beginPath();ctx.moveTo(L,py);ctx.lineTo(px,py);ctx.stroke();ctx.restore();
-    ctx.fillStyle="#58a6ff";ctx.font="600 15px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="left";
+    ctx.save();ctx.strokeStyle=C.blue;ctx.lineWidth=1.5;ctx.setLineDash([5,5]);ctx.beginPath();ctx.moveTo(L,py);ctx.lineTo(px,py);ctx.stroke();ctx.restore();
+    ctx.fillStyle=C.blue;ctx.font="600 15px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="left";
     ctx.fillText(Number((lastY/10000).toFixed(2)).toString(),L+7,Math.max(T+16,Math.min(H-B-8,py-8)));
   }
-  ctx.font="400 15px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="right";ctx.fillStyle="#58a6ff";ctx.fillText("実利益",W-R,T+16);ctx.fillStyle="#8b949e";ctx.fillText("期待値（破線）",W-R,T+36);
-  ctx.fillStyle="#8b949e";ctx.font="400 17px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="center";ctx.fillText("戦闘数",(L+W-R)/2,H-9);
+  ctx.font="400 15px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="right";ctx.fillStyle=C.blue;ctx.fillText("実利益",W-R,T+16);ctx.fillStyle=C.muted;ctx.fillText("期待値（破線）",W-R,T+36);
+  ctx.fillStyle=C.muted;ctx.font="400 17px system-ui,-apple-system,BlinkMacSystemFont,\"Yu Gothic\",sans-serif";ctx.textAlign="center";ctx.fillText("戦闘数",(L+W-R)/2,H-9);
 }
 
 
@@ -440,5 +450,6 @@ corePrice.addEventListener("input",updatePrices);fragmentPrice.addEventListener(
 window.addEventListener("click",e=>{if(e.target===termsModal)closeTerms()});document.addEventListener("keydown",e=>{if(e.key==="Escape")closeTerms()});
 if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js"));
 loadState();saveState();render();
+if(LIGHT_MQ&&LIGHT_MQ.addEventListener) LIGHT_MQ.addEventListener("change",()=>render());
 // Keep the whole-session stopwatch visible while measurement is running.
 setInterval(()=>{ if(state.activeTab==="counter" && currentMode().timing.mealStart && !currentMode().timing.mealEnd) renderTiming(); },250);
