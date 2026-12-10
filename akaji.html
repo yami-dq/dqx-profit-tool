@@ -6,7 +6,8 @@
 <title>ドグドラ赤字の正体</title>
 <link rel="stylesheet" href="gate.css">
 <script src="gate.js"></script>
-<meta name="theme-color" content="#1240e0">
+<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=swap">
@@ -14,19 +15,19 @@
 /* VOICE work: a game-economy risk note, read like a newspaper graphics desk
    IDEA the datasheet of two machines with the same average output but different tolerances
    PICTURE two profit distributions on one G axis, red loss zone at left, live from inputs
-   COLOUR white / night #0a0d18, cobalt #1240e0 strip and バンバジャ, orange #e8590c ドグドラ, red loss zone
+   COLOUR white only (this page is fixed light for readability), cobalt #1240e0 strip and バンバジャ, orange #e8590c ドグドラ, red loss zone
    TYPE Noto Sans JP 800 for titles and figures, 400/500 for text
    LAYOUT strip title, then chart (wide) + inputs (side) on laptop; title, chart, inputs stacked on phone */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#101418,#e8ecf4);--mute:light-dark(#5a6270,#9aa3b5);--rule:light-dark(#dde1ea,#252b3d);--zone:light-dark(#eef2ff,#121831);--cob:light-dark(#1240e0,#6d8dff);--dog:light-dark(#d9480f,#ff8a4c);--loss:light-dark(#c92a2a,#ff6b6b);--losszone:light-dark(#fff0f0,#2a1418);--strip:#1240e0}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:#ffffff;--ink:#101418;--mute:#5a6270;--rule:#dde1ea;--zone:#eef2ff;--cob:#1240e0;--dog:#d9480f;--loss:#c92a2a;--losszone:#fff0f0;--strip:#1240e0}
+:root,:root[data-theme=dark]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans JP",system-ui,-apple-system,"Hiragino Sans",sans-serif;overflow-x:clip}
 .band{padding:clamp(24px,3.5vw,52px) max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
-.strip{background:var(--strip);color:#fff;padding:22px max(5vw,16px) 26px}
-.back{display:inline-flex;align-items:center;min-height:44px;color:#fff;font-weight:700;text-decoration:none;margin:-8px 0 4px}.back:hover{text-decoration:underline}
+.strip{background:#fff;color:var(--ink);padding:22px max(5vw,16px) 24px;border-top:6px solid var(--strip);border-bottom:1px solid var(--rule)}
+.back{display:inline-flex;align-items:center;min-height:44px;color:var(--cob);font-weight:700;text-decoration:none;margin:-8px 0 4px}.back:hover{text-decoration:underline}
 .strip{padding-top:max(22px,env(safe-area-inset-top))}
-.strip p{margin:6px 0 0;color:#dfe6ff;max-width:62em}
+.strip p{margin:6px 0 0;color:var(--mute);max-width:62em}
 h1{font-size:clamp(26px,4vw,42px);line-height:1.15;letter-spacing:-.01em;margin:0;font-weight:800;text-wrap:balance}
 h2{font-size:clamp(20px,2.6vw,26px);line-height:1.3;margin:0 0 10px;font-weight:800;text-wrap:balance}
 h3{font-size:16px;margin:0 0 6px;font-weight:700}
@@ -74,7 +75,7 @@ ul{margin:0 0 12px;padding-left:1.2em;max-width:68ch}li{margin:4px 0}
 <header class="strip"><div class="wrap">
 <a class="back" href="./">← 培養利益計算に戻る</a>
 <h1 id="title">ドグドラは期待値 +35万G でも、10回に4回は赤字になる</h1>
-<p>利益の平均（期待値）が同じでも、1回あたりの振れ幅はドグドラの方がずっと大きい。原因は「核が高く細胞も高いので、動くお金の量に対して利益が薄い」ことです。</p>
+<p>期待値（利益の平均）がプラスでも、1回ごとの結果は大きく上下します。ドグドラは核も細胞も高く、動くお金の量に対して利益が薄いので、その上下だけで赤字に届きやすいのです。</p>
 </div></header>
 
 <section class="band"><div class="wrap">
@@ -91,15 +92,15 @@ ul{margin:0 0 12px;padding-left:1.2em;max-width:68ch}li{margin:4px 0}
 <div class="row"><label for="dCell">細胞価格</label><input id="dCell" inputmode="numeric" type="number" step="1000"></div>
 <div class="row"><label for="dMeals">餅の数</label><input id="dMeals" inputmode="numeric" type="number" min="1" max="15"></div>
 <div class="row"><label for="dWipe">全滅率 %</label><input id="dWipe" inputmode="decimal" type="number" min="0" max="30" step="0.5"></div>
-<button type="button" id="loadTool">ツールに保存した輝晶核の価格を読み込む</button></div>
-<div class="boss"><h3><span class="dot" style="background:var(--cob)"></span>バンバジャ</h3>
+</div>
+<div class="boss"><h3><span class="dot" style="background:var(--cob)"></span>バンバジャ（閃輝晶核）</h3>
 <div class="row"><label for="bCore">核価格</label><input id="bCore" inputmode="numeric" type="number" step="10000"></div>
 <div class="row"><label for="bCell">細胞価格</label><input id="bCell" inputmode="numeric" type="number" step="1000"></div>
 <div class="row"><label for="bMeals">餅の数</label><input id="bMeals" inputmode="numeric" type="number" min="1" max="15"></div>
 <div class="row"><label for="bWipe">全滅率 %</label><input id="bWipe" inputmode="decimal" type="number" min="0" max="30" step="0.5"></div>
 <button type="button" id="match">細胞価格を調整して期待値をドグドラと揃える</button>
-<button type="button" id="reset">初期値に戻す</button></div>
-<p class="note" id="srcNote">ドグドラの初期値はツールの初期値（核128万・細胞10.3万・7餅）。バンバジャの価格は説明用の例なので、実際の相場に変えてください。</p>
+<button type="button" id="reset">ツールの設定価格に戻す</button></div>
+<p class="note" id="srcNote"></p>
 </form>
 </div>
 </div></section>
@@ -126,7 +127,7 @@ ul{margin:0 0 12px;padding-left:1.2em;max-width:68ch}li{margin:4px 0}
 <section class="band zoneband"><div class="wrap">
 <h2>理由3：ばらつきは「核価格」に比例し、細胞価格では小さくならない</h2>
 <p>ばらつきの大きさ（標準偏差）は、ドロップの運 × 核の価値で決まります。細胞代は毎回ほぼ決まった額なので、ばらつきには効きません。つまり<strong>期待値が同じなら、核が高い方ほど赤字になりやすい</strong>のです。</p>
-<div class="formula">赤字確率 ≈ Φ( −期待利益 ÷ 標準偏差 )<br>標準偏差 ≈ <span id="sdUnit">0.186</span>核 × √戦闘数 × 核価格 × 0.95（バザー手数料）</div>
+<div class="formula">赤字確率 ≈ Φ( −期待利益 ÷ 標準偏差 )<br>標準偏差 ≈ <span id="sdUnit">0.186</span>核 × √戦闘数 × 核価格 × 売却率（バザー0.95／モーモン1）</div>
 <div class="scroll"><table id="sens"><thead><tr><th></th><th>ドグドラ</th><th>バンバジャ</th></tr></thead><tbody></tbody></table></div>
 <p class="note">Φは標準正規分布の累積確率。表の赤字確率だけは近似ではなく厳密に数えた値です。</p>
 </div></section>
@@ -160,7 +161,7 @@ ul{margin:0 0 12px;padding-left:1.2em;max-width:68ch}li{margin:4px 0}
 <div>
 <h2>計算の前提</h2>
 <ul>
-<li>ツールと同じモデル：1餅＝4戦・細胞30個、99破片で核1個と交換、バザー手数料5%。</li>
+<li>ツールと同じモデル：1餅＝4戦・細胞30個、99破片で核1個と交換。売却方法はツールの設定に合わせる（バザーは手数料5%、モーモンは手数料なし）。</li>
 <li>ツールの平均値（破片54個/戦・核0.1個/戦）から逆算して、1戦の結果は45個 45%・75個 45%・核 10%とした。全滅率を入れると、その分ほかの結果が減る。</li>
 <li>余った破片も「核価格 ÷ 99」の価値として数える（ツールと同じ）。</li>
 <li>核・細胞の価格は1回の中では固定。実際には相場の変動がさらにばらつきを足します。</li>
@@ -175,21 +176,34 @@ const $=id=>document.getElementById(id);
 const DEF={dCore:1280000,dCell:103000,dMeals:7,dWipe:0,bCore:300000,bCell:22900,bMeals:7,bWipe:0};
 const KEY="akaji-explainer-v1";
 const ids=Object.keys(DEF);
+// 核・細胞・餅数・売却方法は、開くたびにこの端末のツール設定（輝晶核→ドグドラ、閃輝晶核→バンバジャ）を読む。
+// ページ内で変えた値は一時的な試算で、全滅率だけはこの端末に保存する。
 let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){}
-for(const k of ids)$(k).value=saved[k]??DEF[k];
-function toolKisei(){try{const t=JSON.parse(localStorage.getItem("dqx-profit-v7.7")||"null");const m=t&&t.modes&&t.modes.kisei;if(m&&m.prices&&m.prices.core>0&&m.prices.cell>0)return m}catch(e){}return null}
-function loadTool(){const m=toolKisei();if(!m){$("srcNote").textContent="ツールに保存された輝晶核の価格が見つかりませんでした。設定タブで価格を入れてから試してください。";return false}
-  $("dCore").value=m.prices.core;$("dCell").value=m.prices.cell;$("dMeals").value=Math.max(1,Math.min(15,m.mealRuns||7));
-  $("srcNote").textContent=`ドグドラはツールに保存されている価格（核${(m.prices.core/1e4).toLocaleString("ja-JP")}万・細胞${(m.prices.cell/1e4).toLocaleString("ja-JP")}万・${m.mealRuns}餅）を使っています。バンバジャの価格は説明用の例なので、実際の相場に変えてください。`;return true}
-if(!saved.dCore)loadTool();
+const FEE={d:.95,b:.95};
+function toolModes(){try{const t=JSON.parse(localStorage.getItem("dqx-profit-v7.7")||"null");return(t&&t.modes)||{}}catch(e){return{}}}
+const man0=x=>(x/1e4).toLocaleString("ja-JP",{maximumFractionDigits:2})+"万";
+function loadTool(){
+  const modes=toolModes(),msg=[];
+  for(const[p,key,name]of[["d","kisei","ドグドラ"],["b","senkisei","バンバジャ"]]){
+    const m=modes[key],ok=m&&m.prices&&m.prices.core>0&&m.prices.cell>0;
+    $(p+"Core").value=ok?m.prices.core:DEF[p+"Core"];$(p+"Cell").value=ok?m.prices.cell:DEF[p+"Cell"];
+    $(p+"Meals").value=ok?Math.max(1,Math.min(15,m.mealRuns||DEF[p+"Meals"])):DEF[p+"Meals"];
+    FEE[p]=ok&&m.saleMethod==="moomon"?1:.95;
+    msg.push(ok?`${name}はツールの設定（核${man0(m.prices.core)}・細胞${man0(m.prices.cell)}・${$(p+"Meals").value}餅・${FEE[p]===1?"モーモン":"バザー"}売却）`
+      :`${name}はツールに価格が無いので例の値（核${man0(DEF[p+"Core"])}・細胞${man0(DEF[p+"Cell"])}）`);
+  }
+  $("srcNote").textContent=msg.join("、")+"を使っています。ここで変えた価格は試算用で、次に開くとツールの設定に戻ります。";
+}
+for(const k of["dWipe","bWipe"])$(k).value=saved[k]??DEF[k];
+loadTool();
 const man=(x,sign=true)=>{const v=Math.round(x/1000)/10;return (sign&&v>0?"+":v<0?"−":"")+Math.abs(v).toLocaleString("ja-JP",{maximumFractionDigits:1})+"万G"};
 const pct=x=>(x*100).toFixed(x<.1?1:0)+"%";
 const erf=x=>{const t=1/(1+.3275911*Math.abs(x)),y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x);return x>=0?y:-y};
 const Phi=z=>.5*(1+erf(z/Math.SQRT2));
 const LF=[0];for(let i=1;i<=200;i++)LF[i]=LF[i-1]+Math.log(i);
-function calc(core,cell,meals,wipe){
+function calc(core,cell,meals,wipe,fee=.95){
   meals=Math.max(1,Math.min(15,Math.round(meals||1)));core=Math.max(0,core||0);cell=Math.max(0,cell||0);
-  const w=Math.max(0,Math.min(.3,(wipe||0)/100)),N=meals*4,fee=.95;
+  const w=Math.max(0,Math.min(.3,(wipe||0)/100)),N=meals*4;
   const p=[.45*(1-w),.45*(1-w),.1*(1-w),w],v=[45/99,75/99,1,0],lp=p.map(x=>x>0?Math.log(x):-Infinity);
   const cost=N*7.5*cell,pts=[];
   for(let a=0;a<=N;a++)for(let b=0;a+b<=N;b++)for(let c=0;a+b+c<=N;c++){
@@ -252,8 +266,8 @@ function needRuns(r,target){if(r.E<=0)return Infinity;for(let k=1;k<=999;k++)if(
 function bars(el,rows,max){$(el).innerHTML=rows.map(([name,val,col])=>`<div class="bar"><span>${name}</span><div class="track"><div class="fill" style="width:${Math.max(.5,Math.abs(val)/max*100)}%;background:var(${col})"></div></div><span class="v">${man(val,false)}</span></div>`).join("")}
 function update(){
   const g=k=>parseFloat($(k).value);
-  D=calc(g("dCore"),g("dCell"),g("dMeals"),g("dWipe"));B=calc(g("bCore"),g("bCell"),g("bMeals"),g("bWipe"));
-  try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(ids.map(k=>[k,$(k).value]))))}catch(e){}
+  D=calc(g("dCore"),g("dCell"),g("dMeals"),g("dWipe"),FEE.d);B=calc(g("bCore"),g("bCell"),g("bMeals"),g("bWipe"),FEE.b);
+  try{localStorage.setItem(KEY,JSON.stringify({dWipe:$("dWipe").value,bWipe:$("bWipe").value}))}catch(e){}
   const n10=Math.round(D.loss*10);
   $("title").textContent=D.E<=0?`ドグドラは期待値 ${man(D.E)}。続けるほど赤字になる`:n10>=1?`ドグドラは期待値 ${man(D.E)} でも、10回に${n10}回は赤字になる`:`ドグドラは期待値 ${man(D.E)}。赤字になるのは${pct(D.loss)}`;
   $("r1").innerHTML=`1回の利益は「売上 − 細胞代」です。ドグドラは1回で売上 約${man(D.sales,false)}・細胞代 ${man(D.cost,false)}が動き、利益はその差の${man(D.E,false)}（細胞代の${(D.E/D.cost*100).toFixed(1)}%）。<strong>動く額が大きく利益率が低いほど、少しの下振れで赤字に届きます。</strong>`;
@@ -285,14 +299,13 @@ function update(){
   drawDist();drawRuns();
 }
 $("form").addEventListener("input",update);
-$("match").addEventListener("click",()=>{const g=k=>parseFloat($(k).value);const b=calc(g("bCore"),g("bCell"),g("bMeals"),g("bWipe"));
+$("match").addEventListener("click",()=>{const g=k=>parseFloat($(k).value);const b=calc(g("bCore"),g("bCell"),g("bMeals"),g("bWipe"),FEE.b);
   const cell=(b.sales-D.E)/(b.N*7.5);$("bCell").value=Math.max(0,Math.round(cell/100)*100);update()});
-$("loadTool").addEventListener("click",()=>{loadTool();update()});
-$("reset").addEventListener("click",()=>{for(const k of ids)$(k).value=DEF[k];update()});
+$("reset").addEventListener("click",()=>{loadTool();update()});
 const ro1=new ResizeObserver(drawDist);ro1.observe($("distFig"));
 const ro2=new ResizeObserver(drawRuns);ro2.observe($("runFig"));
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{drawDist();drawRuns()});
 new MutationObserver(()=>{drawDist();drawRuns()}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+window.addEventListener("pageshow",e=>{if(e.persisted){loadTool();update()}});
 update();
 }
 </script>
