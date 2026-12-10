@@ -77,17 +77,17 @@ ul{margin:0 0 12px;padding-left:1.2em;max-width:68ch}li{margin:4px 0}
 <body>
 <header class="strip"><div class="wrap">
 <a class="back" href="./">← 培養利益計算に戻る</a>
-<h1 id="title">ドグドラは期待値 +35万G でも、10回に4回は赤字になる</h1>
-<p>期待値（利益の平均）がプラスでも、1回ごとの結果は大きく上下します。ドグドラは核も細胞も高く、動くお金の量に対して利益が薄いので、その上下だけで赤字に届きやすいのです。</p>
+<h1 id="title">ドグドラは期待値 +35万G でも、10飯のうち4飯は赤字になる</h1>
+<p>期待値（利益の平均）がプラスでも、1飯ごとの結果は大きく上下します。ドグドラは核も細胞も高く、動くお金の量に対して利益が薄いので、その上下だけで赤字に届きやすいのです。<br>ここでは、持ち寄った餅をすべて使い切るまで（例：8餅なら32戦）を<strong>「1飯」</strong>と呼びます。</p>
 </div></header>
 
 <section class="band"><div class="wrap">
 <div class="kpis" id="kpis"></div>
 <div class="main">
 <div>
-<div class="legend"><span><span class="dot" style="background:var(--dog)"></span> ドグドラ</span><span><span class="dot" style="background:var(--cob)"></span> バンバジャ</span><span class="lossc">左の赤い範囲＝赤字</span><span style="color:var(--mute)">点線＝それぞれの期待値</span><span style="color:var(--mute)">横軸：1回の利益（万G）</span></div>
-<div class="fig" id="distFig"><svg id="dist" role="img" aria-label="1回あたりの利益の分布"></svg></div>
-<p class="note">1回（持ち寄りの餅を全部消化するまで）の利益が、どの値にどれくらいの確率でなるか。山が横に広いほど上振れ・下振れが大きい。赤字確率は全組み合わせを数えた厳密値です。</p>
+<div class="legend"><span><span class="dot" style="background:var(--dog)"></span> ドグドラ</span><span><span class="dot" style="background:var(--cob)"></span> バンバジャ</span><span class="lossc">左の赤い範囲＝赤字</span><span style="color:var(--mute)">点線＝それぞれの期待値</span><span style="color:var(--mute)">横軸：1飯の利益（万G）</span></div>
+<div class="fig" id="distFig"><svg id="dist" role="img" aria-label="1飯あたりの利益の分布"></svg></div>
+<p class="note">1飯（持ち寄った餅を全部使い切るまで）の利益が、どの値にどれくらいの確率でなるか。山が横に広いほど上振れ・下振れが大きい。赤字確率は全組み合わせを数えた厳密値です。</p>
 </div>
 <form class="panel" id="form" autocomplete="off">
 <div class="boss"><h3><span class="dot" style="background:var(--dog)"></span>ドグドラ（輝晶核）</h3>
@@ -119,7 +119,7 @@ ul{margin:0 0 12px;padding-left:1.2em;max-width:68ch}li{margin:4px 0}
 </div></section>
 
 <section class="band"><div class="wrap">
-<h2>理由2：1戦の当たり外れだけで、1回分の期待利益を超えてしまう</h2>
+<h2>理由2：1戦の当たり外れだけで、1飯分の期待利益を超えてしまう</h2>
 <p id="r2"></p>
 <div class="two">
 <div><h3 class="dogc">ドグドラ</h3><div class="bars" id="swingD"></div></div>
@@ -129,7 +129,7 @@ ul{margin:0 0 12px;padding-left:1.2em;max-width:68ch}li{margin:4px 0}
 
 <section class="band zoneband"><div class="wrap">
 <h2>理由3：ばらつきは「核価格」に比例し、細胞価格では小さくならない</h2>
-<p>ばらつきの大きさ（標準偏差）は、ドロップの運 × 核の価値で決まります。細胞代は毎回ほぼ決まった額なので、ばらつきには効きません。つまり<strong>期待値が同じなら、核が高い方ほど赤字になりやすい</strong>のです。</p>
+<p>ばらつきの大きさ（標準偏差）は、ドロップの運 × 核の価値で決まります。細胞代は1飯ごとにほぼ決まった額なので、ばらつきには効きません。つまり<strong>期待値が同じなら、核が高い方ほど赤字になりやすい</strong>のです。</p>
 <div class="formula">赤字確率 ≈ Φ( −期待利益 ÷ 標準偏差 )<br>標準偏差 ≈ <span id="sdUnit">0.186</span>核 × √戦闘数 × 核価格 × 売却率（バザー0.95／モーモン1）</div>
 <div class="scroll"><table id="sens"><thead><tr><th></th><th>ドグドラ</th><th>バンバジャ</th></tr></thead><tbody></tbody></table></div>
 <div class="explain" id="beExplain"></div>
@@ -141,12 +141,12 @@ ul{margin:0 0 12px;padding-left:1.2em;max-width:68ch}li{margin:4px 0}
 <div>
 <h2>続ければ平均に近づくが、ドグドラは時間がかかる</h2>
 <div class="legend"><span><span class="dot" style="background:var(--dog)"></span> ドグドラ</span><span><span class="dot" style="background:var(--cob)"></span> バンバジャ</span></div>
-<div class="fig" id="runFig" style="min-height:300px"><svg id="runs" role="img" aria-label="回数ごとの累計赤字確率"></svg></div>
+<div class="fig" id="runFig" style="min-height:300px"><svg id="runs" role="img" aria-label="飯の数ごとの累計赤字確率"></svg></div>
 </div>
 <div>
 <h3>累計で赤字になっている確率</h3>
 <p id="runText"></p>
-<p class="note">各回が独立だとした正規近似。相場の変動は含みません。</p>
+<p class="note">各飯の結果が独立だとした正規近似。相場の変動は含みません。</p>
 </div>
 </div>
 </div></section>
@@ -157,7 +157,7 @@ ul{margin:0 0 12px;padding-left:1.2em;max-width:68ch}li{margin:4px 0}
 <h2>実戦での見方</h2>
 <ul>
 <li>比べるときは期待利益だけでなく<strong>利益率（期待利益 ÷ 細胞代）</strong>を見る。利益率が数％しかないと、相場が少し動くだけで期待値ごと消えます。</li>
-<li>1回の結果で判断しない。ドグドラの1回の赤字は「普通に起きる下振れ」の範囲です。</li>
+<li>1飯の結果で判断しない。ドグドラの1飯の赤字は「普通に起きる下振れ」の範囲です。</li>
 <li>全滅は1回でも大きい。細胞代だけ払って収入ゼロなので、ドグドラでは全滅数％で期待値がマイナスになります。</li>
 <li>安定させたいなら、細胞をより安く買う・核をより高く売る（モーモン売却で手数料なし）など、利益率そのものを上げるのが一番効きます。</li>
 </ul>
@@ -168,7 +168,7 @@ ul{margin:0 0 12px;padding-left:1.2em;max-width:68ch}li{margin:4px 0}
 <li>ツールと同じモデル：1餅＝4戦・細胞30個、99破片で核1個と交換。売却方法はツールの設定に合わせる（バザーは手数料5%、モーモンは手数料なし）。</li>
 <li>ツールの平均値（破片54個/戦・核0.1個/戦）から逆算して、1戦の結果は45個 45%・75個 45%・核 10%とした。全滅率を入れると、その分ほかの結果が減る。</li>
 <li>余った破片も「核価格 ÷ 99」の価値として数える（ツールと同じ）。</li>
-<li>核・細胞の価格は1回の中では固定。実際には相場の変動がさらにばらつきを足します。</li>
+<li>核・細胞の価格は1飯の中では固定。実際には相場の変動がさらにばらつきを足します。</li>
 </ul>
 </div>
 </div>
@@ -274,7 +274,7 @@ function drawRuns(){
   const sx=k=>L+(k-1)/(K-1)*(W-L-R),ymax=Math.max(.5,Math.ceil(Math.max(D.loss,B.loss)*10)/10),sy=y=>T+(1-y/ymax)*(H-T-Bm);
   let g="";for(let y=0;y<=ymax+1e-9;y+=.1){g+=`<line x1="${L}" x2="${W-R}" y1="${sy(y)}" y2="${sy(y)}" stroke="${cssv("--rule")}"/><text x="${L-6}" y="${sy(y)+4}" text-anchor="end">${Math.round(y*100)}%</text>`}
   for(const k of[1,5,10,15,20,25,30]){if(narrow&&(k===5||k===15||k===25))continue;g+=`<text x="${sx(k)}" y="${H-Bm+18}" text-anchor="middle">${k}</text>`}
-  g+=`<text x="${W-R}" y="${H-2}" text-anchor="end">続けた回数</text>`;
+  g+=`<text x="${W-R}" y="${H-2}" text-anchor="end">続けた飯の数</text>`;
   for(const[r,col]of[[D,"--dog"],[B,"--cob"]]){let d="";for(let k=1;k<=K;k++){const y=k===1?r.loss:Phi(-r.E*Math.sqrt(k)/(r.sd||1));d+=(k===1?"M":"L")+sx(k).toFixed(1)+","+sy(y).toFixed(1)}
     g+=`<path d="${d}" fill="none" stroke="${cssv(col)}" stroke-width="3" stroke-linejoin="round"/>`}
   s.innerHTML=g;
@@ -286,10 +286,10 @@ function update(){
   D=calc(g("dCore"),g("dCell"),g("dMeals"),g("dWipe"),FEE.d);B=calc(g("bCore"),g("bCell"),g("bMeals"),g("bWipe"),FEE.b);
   try{localStorage.setItem(KEY,JSON.stringify({dWipe:$("dWipe").value,bWipe:$("bWipe").value}))}catch(e){}
   const n10=Math.round(D.loss*10);
-  $("title").textContent=D.E<=0?`ドグドラは期待値 ${man(D.E)}。続けるほど赤字になる`:n10>=1?`ドグドラは期待値 ${man(D.E)} でも、10回に${n10}回は赤字になる`:`ドグドラは期待値 ${man(D.E)}。赤字になるのは${pct(D.loss)}`;
-  $("r1").innerHTML=`1回の利益は「売上 − 細胞代」です。ドグドラは1回で売上 約${man(D.sales,false)}・細胞代 ${man(D.cost,false)}が動き、利益はその差の${man(D.E,false)}（細胞代の${(D.E/D.cost*100).toFixed(1)}%）。<strong>動く額が大きく利益率が低いほど、少しの下振れで赤字に届きます。</strong>`;
+  $("title").textContent=D.E<=0?`ドグドラは期待値 ${man(D.E)}。続けるほど赤字になる`:n10>=1?`ドグドラは期待値 ${man(D.E)} でも、10飯のうち${n10}飯は赤字になる`:`ドグドラは期待値 ${man(D.E)}。赤字になるのは${pct(D.loss)}`;
+  $("r1").innerHTML=`1飯の利益は「売上 − 細胞代」です。ドグドラは1飯で売上 約${man(D.sales,false)}・細胞代 ${man(D.cost,false)}が動き、利益はその差の${man(D.E,false)}（細胞代の${(D.E/D.cost*100).toFixed(1)}%）。<strong>動く額が大きく利益率が低いほど、少しの下振れで赤字に届きます。</strong>`;
   const big=[D.swing,D.coreUp,D.wipeLoss].filter(x=>x>=D.E*.9).length;
-  $("r2").innerHTML=`ドロップは45個・75個・核のどれか。どれが出るかの差を金額にすると下の通りです。`+(D.E>0&&big>0?`ドグドラでは<strong>1戦ぶんの差だけで、${D.N}戦まるごとの期待利益（${man(D.E,false)}）と同じかそれ以上</strong>のものがあります。数戦の偏りで結果がひっくり返るのはこのためです。`:`この価格だと1戦の差は1回分の期待利益より小さく、数戦の偏りではひっくり返りにくくなっています。`);
+  $("r2").innerHTML=`ドロップは45個・75個・核のどれか。どれが出るかの差を金額にすると下の通りです。`+(D.E>0&&big>0?`ドグドラでは<strong>1戦ぶんの差だけで、${D.N}戦まるごとの期待利益（${man(D.E,false)}）と同じかそれ以上</strong>のものがあります。数戦の偏りで結果がひっくり返るのはこのためです。`:`この価格だと1戦の差は1飯分の期待利益より小さく、数戦の偏りではひっくり返りにくくなっています。`);
   $("kpis").innerHTML=[
     ["ドグドラの赤字確率",pct(D.loss),"lossc",`期待値 ${man(D.E)}`],
     ["バンバジャの赤字確率",pct(B.loss),"bbc",`期待値 ${man(B.E)}`],
@@ -301,13 +301,13 @@ function update(){
   bars("flowB",[["売上（期待値）",B.sales,"--cob"],["細胞代",B.cost,"--mute"],["利益（期待値）",B.E,"--loss"]],fmax);
   $("flowNote").textContent=`利益率（期待利益 ÷ 細胞代）：ドグドラ ${(D.E/D.cost*100).toFixed(1)}%、バンバジャ ${(B.E/B.cost*100).toFixed(1)}%。売上が${Math.abs(D.E/D.sales*100).toFixed(1)}%減るだけでドグドラの期待利益は消えます。`;
   const smax=Math.max(D.swing,D.coreUp,D.wipeLoss,Math.abs(D.E),B.swing,B.coreUp,B.wipeLoss,Math.abs(B.E));
-  bars("swingD",[[`1回(${D.N}戦)の期待利益`,D.E,"--loss"],["45個と75個の差",D.swing,"--dog"],["核ドロップの上振れ",D.coreUp,"--dog"],["全滅1回の損",D.wipeLoss,"--dog"]],smax);
-  bars("swingB",[[`1回(${B.N}戦)の期待利益`,B.E,"--loss"],["45個と75個の差",B.swing,"--cob"],["核ドロップの上振れ",B.coreUp,"--cob"],["全滅1回の損",B.wipeLoss,"--cob"]],smax);
+  bars("swingD",[[`1飯(${D.N}戦)の期待利益`,D.E,"--loss"],["45個と75個の差",D.swing,"--dog"],["核ドロップの上振れ",D.coreUp,"--dog"],["全滅1回の損",D.wipeLoss,"--dog"]],smax);
+  bars("swingB",[[`1飯(${B.N}戦)の期待利益`,B.E,"--loss"],["45個と75個の差",B.swing,"--cob"],["核ドロップの上振れ",B.coreUp,"--cob"],["全滅1回の損",B.wipeLoss,"--cob"]],smax);
   $("sdUnit").textContent=D.s1.toFixed(3);
   const cells=(f,o={})=>[f(D),f(B)].map(x=>`<td>${x}</td>`).join("");
   const sign=x=>(x>=0?"+":"−")+Math.abs(x*100).toFixed(1)+"%";
   $("sens").tBodies[0].innerHTML=[
-    ["期待利益",r=>man(r.E)],["標準偏差（1回）",r=>"±"+man(r.sd,false)],["期待利益 ÷ 標準偏差",r=>(r.E/r.sd).toFixed(2)],
+    ["期待利益",r=>man(r.E)],["標準偏差（1飯）",r=>"±"+man(r.sd,false)],["期待利益 ÷ 標準偏差",r=>(r.E/r.sd).toFixed(2)],
     ["赤字確率（厳密）",r=>pct(r.loss)],["黒字限界の核価格",r=>`${man(r.beCore,false)}<small>今より${sign(r.beCore/r.core-1)}</small>`],["黒字限界の細胞価格",r=>`${man(r.beCell,false)}<small>今より${sign(r.beCell/r.cell-1)}</small>`]
   ].map(([n,f])=>`<tr><td>${n}</td>${cells(f)}</tr>`).join("");
   const G=x=>Math.round(x).toLocaleString("ja-JP")+"G",P=x=>Math.abs(x*100).toFixed(1)+"%";
@@ -316,13 +316,13 @@ function update(){
       ?`<strong>${name}</strong>の場合、核の値段が今の${G(r.core)}から<strong>${G(r.beCore)}まで（${P(dc)}）下がる</strong>か、細胞の値段が今の${G(r.cell)}から<strong>${G(r.beCell)}まで（${P(dl)}）上がる</strong>と、もうけの見込みはちょうど0になります。`
       :`<strong>${name}</strong>は今の値段だと、もうけの見込みがすでにマイナスです。核が<strong>${G(r.beCore)}まで（${P(dc)}）上がる</strong>か、細胞が<strong>${G(r.beCell)}まで（${P(dl)}）下がる</strong>と、ようやく0になります。`};
   $("beExplain").innerHTML=`<h3>表の「今より◯%」の見かた</h3>
-<p>「黒字限界」とは、<strong>期待利益（何回もくり返したときの、平均のもうけ）がちょうど0になる値段</strong>のことです。その下の「今より◯%」は、<strong>今の値段からあと何%動くと、黒字限界に届いてしまうか</strong>を表しています。</p>
+<p>「黒字限界」とは、<strong>期待利益（何飯もくり返したときの、平均のもうけ）がちょうど0になる値段</strong>のことです。その下の「今より◯%」は、<strong>今の値段からあと何%動くと、黒字限界に届いてしまうか</strong>を表しています。</p>
 <ul><li><strong>核価格の「−（マイナス）」</strong>：核の値段がその分だけ<strong>下がる</strong>と、もうけの見込みが0になります。</li>
 <li><strong>細胞価格の「＋（プラス）」</strong>：細胞の値段がその分だけ<strong>上がる</strong>と、もうけの見込みが0になります。</li></ul>
 <p class="ex">${ex("ドグドラ",D)}<br>${ex("バンバジャ",B)}</p>
 <p>つまり、<strong>%の数字が小さいほど「余裕」が少なく</strong>、相場が少し動いただけで赤字側に傾きます。<strong>数字が大きいほど余裕があり</strong>、相場が多少動いても黒字を保ちやすくなります。</p>`;
   const nd=needRuns(D,.1),nb=needRuns(B,.1);
-  const say=(name,n)=>n===Infinity?`${name}は期待値がマイナスなので、続けるほど赤字が確実になります。`:n<=1?`${name}は1回目から赤字確率10%以下です。`:`${name}は約${n}回続けて、ようやく累計の赤字確率が10%を切ります（約${n*(name==="ドグドラ"?D.N:B.N)}戦）。`;
+  const say=(name,n)=>n===Infinity?`${name}は期待値がマイナスなので、続けるほど赤字が確実になります。`:n<=1?`${name}は1飯目から赤字確率10%以下です。`:`${name}は約${n}飯続けて、ようやく累計の赤字確率が10%を切ります（約${n*(name==="ドグドラ"?D.N:B.N)}戦）。`;
   $("runText").textContent=say("ドグドラ",nd)+" "+say("バンバジャ",nb);
   drawDist();drawRuns();
 }
