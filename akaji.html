@@ -82,7 +82,7 @@ ul{margin:0 0 12px;padding-left:1.2em;max-width:68ch}li{margin:4px 0}
 <div class="kpis" id="kpis"></div>
 <div class="main">
 <div>
-<div class="legend"><span><span class="dot" style="background:var(--dog)"></span> ドグドラ</span><span><span class="dot" style="background:var(--cob)"></span> バンバジャ</span><span class="lossc">左の赤い範囲＝赤字</span></div>
+<div class="legend"><span><span class="dot" style="background:var(--dog)"></span> ドグドラ</span><span><span class="dot" style="background:var(--cob)"></span> バンバジャ</span><span class="lossc">左の赤い範囲＝赤字</span><span style="color:var(--mute)">点線＝それぞれの期待値</span><span style="color:var(--mute)">横軸：1回の利益（万G）</span></div>
 <div class="fig" id="distFig"><svg id="dist" role="img" aria-label="1回あたりの利益の分布"></svg></div>
 <p class="note">1回（持ち寄りの餅を全部消化するまで）の利益が、どの値にどれくらいの確率でなるか。山が横に広いほど上振れ・下振れが大きい。赤字確率は全組み合わせを数えた厳密値です。</p>
 </div>
@@ -231,7 +231,7 @@ function drawDist(){
   const dens=r=>{const bw=(hi-lo)/n,bins=new Float64Array(n);for(const[x,q]of r.pts){const i=Math.floor((x-lo)/bw);if(i>=0&&i<n)bins[i]+=q}
     const h=Math.max(1.2,r.sd/bw/6),out=new Float64Array(n),k=Math.ceil(h*3);
     for(let i=0;i<n;i++){let s=0,z=0;for(let j=-k;j<=k;j++){const g=Math.exp(-(j*j)/(2*h*h));z+=g;if(i+j>=0&&i+j<n)s+=bins[i+j]*g}out[i]=s/z/bw}return{out,bw}};
-  const dd=dens(D),db=dens(B);const ymax=Math.max(...dd.out,...db.out)*1.08;
+  const dd=dens(D),db=dens(B);const ymax=Math.max(...dd.out,...db.out)*1.18;
   const sy=y=>H-Bm-y/ymax*(H-Bm-T);
   const path=(o,bw)=>{let d=`M${sx(lo)},${sy(0)}`;for(let i=0;i<n;i++)d+=`L${sx(lo+(i+.5)*bw).toFixed(1)},${sy(o[i]).toFixed(1)}`;return d+`L${sx(hi)},${sy(0)}Z`};
   const x0=sx(0);let g=`<defs><clipPath id="lz"><rect x="0" y="0" width="${x0}" height="${H}"/></clipPath></defs>`;
@@ -243,12 +243,25 @@ function drawDist(){
   for(const[r,o,col]of[[D,dd,"--dog"],[B,db,"--cob"]]){const c=cssv(col),d=path(o.out,o.bw);
     g+=`<path d="${d}" fill="${c}" fill-opacity=".14" stroke="${c}" stroke-width="2.5"/><path d="${d}" fill="${c}" fill-opacity=".38" clip-path="url(#lz)" stroke="none"/>`;}
   g+=`<line x1="${x0}" x2="${x0}" y1="${T-6}" y2="${H-Bm}" stroke="${cssv("--loss")}" stroke-width="1.5"/>`;
-  const lab=(r,o,col,dy)=>{let im=0;for(let i=1;i<n;i++)if(o.out[i]>o.out[im])im=i;const X=sx(lo+(im+.5)*o.bw),Y=sy(o.out[im]);
-    const txt=`${col==="--dog"?"ドグドラ":"バンバジャ"} 赤字${pct(r.loss)}`;const anchor=X>W*.7?"end":X<W*.3?"start":"middle";
-    return`<text x="${X}" y="${Math.max(T+4,Y-8+dy)}" text-anchor="${anchor}" style="fill:${cssv(col)};font-weight:700;font-size:14px">${txt}</text>`};
-  g+=lab(B,db,"--cob",0)+lab(D,dd,"--dog",0);
-  const xe=sx(D.E);g+=`<line x1="${xe}" x2="${xe}" y1="${T+18}" y2="${H-Bm}" stroke="${cssv("--ink")}" stroke-dasharray="4 4" opacity=".55"/><text x="${xe+6}" y="${H-Bm-8}">期待値</text>`;
-  g+=`<text x="${W-R}" y="${T+10}" text-anchor="end">横軸：1回の利益（万G）</text>`;
+  // 期待値はそれぞれの色の点線（文字は凡例側）。山のラベルは、他の文字と重ならない位置を候補から選ぶ。
+  for(const[r,col]of[[D,"--dog"],[B,"--cob"]]){const xe=sx(r.E);g+=`<line x1="${xe}" x2="${xe}" y1="${T}" y2="${H-Bm}" stroke="${cssv(col)}" stroke-width="1.5" stroke-dasharray="5 4" opacity=".8"/>`}
+  const tw=t=>[...t].reduce((s,ch)=>s+(ch.charCodeAt(0)>255?14:8.2),0)+4;
+  const boxes=[{x:L,y:T-6,w:44,h:22}];
+  const hit=a=>boxes.some(b=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h);
+  const peak=o=>{let im=0;for(let i=1;i<n;i++)if(o.out[i]>o.out[im])im=i;let a=im,b=im;while(a>0&&o.out[a-1]>=o.out[im]*.25)a--;while(b<n-1&&o.out[b+1]>=o.out[im]*.25)b++;
+    const X=sx(lo+(im+.5)*o.bw),Y=sy(o.out[im]),x0=sx(lo+a*o.bw),x1=sx(lo+(b+1)*o.bw);return{X,Y,zone:{x:x0,y:Y,w:x1-x0,h:H-Bm-Y}}};
+  const items=[[B,db,"--cob","バンバジャ"],[D,dd,"--dog","ドグドラ"]].map(([r,o,col,name])=>({r,col,name,...peak(o)})).sort((a,b)=>a.Y-b.Y);
+  // 相手の山（高さ25%以上の範囲）にもラベルを重ねない
+  const zoneHit=(it,a)=>items.some(o=>o!==it&&a.x<o.zone.x+o.zone.w&&o.zone.x<a.x+a.w&&a.y<o.zone.y+o.zone.h&&o.zone.y<a.y+a.h);
+  for(const it of items){
+    const txt=`${it.name} 赤字${pct(it.r.loss)}`,w=tw(txt),h=18,X=it.X,Y=it.Y;
+    const cands=[{x:X+10,y:Y-h/2},{x:X-10-w,y:Y-h/2},{x:X-w/2,y:Y-h-8},{x:X+10,y:Y+16},{x:X-10-w,y:Y+16},{x:X-w/2,y:Y+22},{x:W-R-w,y:T-6+boxes.length*22},{x:L+48,y:T-6+boxes.length*22}];
+    const fits=c=>c.x>=L&&c.x+w<=W-R&&c.y>=T-6&&c.y+h<=H-Bm-4&&!hit({...c,w,h})&&!zoneHit(it,{...c,w,h});
+    let c=cands.find(fits)||cands.find(c=>c.x>=L&&c.x+w<=W-R&&c.y>=T-6&&c.y+h<=H-Bm-4&&!hit({...c,w,h}));
+    if(!c){c=cands[2];c={x:Math.max(L,Math.min(W-R-w,c.x)),y:Math.max(T-6,c.y)}}
+    boxes.push({...c,w,h});
+    g+=`<text x="${c.x.toFixed(1)}" y="${(c.y+h-4).toFixed(1)}" style="fill:${cssv(it.col)};font-weight:700;font-size:14px">${txt}</text>`;
+  }
   s.innerHTML=g;
 }
 function drawRuns(){
