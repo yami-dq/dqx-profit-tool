@@ -64,6 +64,9 @@ th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:right;font
 th:first-child,td:first-child{text-align:left;white-space:normal}
 th{font-size:13px;color:var(--mute);font-weight:500}
 .scroll{overflow-x:auto}
+.explain{background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:16px 18px;margin:14px 0 10px;font-size:16px;line-height:1.85}
+.explain h3{font-size:17px;margin:0 0 8px}.explain p{margin:0 0 10px;max-width:none}.explain ul{margin:0 0 10px}.explain li{margin:6px 0}.explain .ex{background:var(--zone);border-radius:8px;padding:10px 12px}
+td small{display:block;font-size:13px;color:var(--mute);font-weight:400}
 .formula{background:var(--zone);border-radius:8px;padding:12px 14px;font-size:15px;margin:10px 0 14px}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;margin:0 0 6px}
 ul{margin:0 0 12px;padding-left:1.2em;max-width:68ch}li{margin:4px 0}
@@ -129,6 +132,7 @@ ul{margin:0 0 12px;padding-left:1.2em;max-width:68ch}li{margin:4px 0}
 <p>ばらつきの大きさ（標準偏差）は、ドロップの運 × 核の価値で決まります。細胞代は毎回ほぼ決まった額なので、ばらつきには効きません。つまり<strong>期待値が同じなら、核が高い方ほど赤字になりやすい</strong>のです。</p>
 <div class="formula">赤字確率 ≈ Φ( −期待利益 ÷ 標準偏差 )<br>標準偏差 ≈ <span id="sdUnit">0.186</span>核 × √戦闘数 × 核価格 × 売却率（バザー0.95／モーモン1）</div>
 <div class="scroll"><table id="sens"><thead><tr><th></th><th>ドグドラ</th><th>バンバジャ</th></tr></thead><tbody></tbody></table></div>
+<div class="explain" id="beExplain"></div>
 <p class="note">Φは標準正規分布の累積確率。表の赤字確率だけは近似ではなく厳密に数えた値です。</p>
 </div></section>
 
@@ -304,8 +308,19 @@ function update(){
   const sign=x=>(x>=0?"+":"−")+Math.abs(x*100).toFixed(1)+"%";
   $("sens").tBodies[0].innerHTML=[
     ["期待利益",r=>man(r.E)],["標準偏差（1回）",r=>"±"+man(r.sd,false)],["期待利益 ÷ 標準偏差",r=>(r.E/r.sd).toFixed(2)],
-    ["赤字確率（厳密）",r=>pct(r.loss)],["黒字限界の核価格",r=>`${man(r.beCore,false)}（${sign(r.beCore/r.core-1)}）`],["黒字限界の細胞価格",r=>`${man(r.beCell,false)}（${sign(r.beCell/r.cell-1)}）`]
+    ["赤字確率（厳密）",r=>pct(r.loss)],["黒字限界の核価格",r=>`${man(r.beCore,false)}<small>今より${sign(r.beCore/r.core-1)}</small>`],["黒字限界の細胞価格",r=>`${man(r.beCell,false)}<small>今より${sign(r.beCell/r.cell-1)}</small>`]
   ].map(([n,f])=>`<tr><td>${n}</td>${cells(f)}</tr>`).join("");
+  const G=x=>Math.round(x).toLocaleString("ja-JP")+"G",P=x=>Math.abs(x*100).toFixed(1)+"%";
+  const ex=(name,r)=>{const dc=r.beCore/r.core-1,dl=r.beCell/r.cell-1;
+    return r.E>0
+      ?`<strong>${name}</strong>の場合、核の値段が今の${G(r.core)}から<strong>${G(r.beCore)}まで（${P(dc)}）下がる</strong>か、細胞の値段が今の${G(r.cell)}から<strong>${G(r.beCell)}まで（${P(dl)}）上がる</strong>と、もうけの見込みはちょうど0になります。`
+      :`<strong>${name}</strong>は今の値段だと、もうけの見込みがすでにマイナスです。核が<strong>${G(r.beCore)}まで（${P(dc)}）上がる</strong>か、細胞が<strong>${G(r.beCell)}まで（${P(dl)}）下がる</strong>と、ようやく0になります。`};
+  $("beExplain").innerHTML=`<h3>表の「今より◯%」の見かた</h3>
+<p>「黒字限界」とは、<strong>期待利益（何回もくり返したときの、平均のもうけ）がちょうど0になる値段</strong>のことです。その下の「今より◯%」は、<strong>今の値段からあと何%動くと、黒字限界に届いてしまうか</strong>を表しています。</p>
+<ul><li><strong>核価格の「−（マイナス）」</strong>：核の値段がその分だけ<strong>下がる</strong>と、もうけの見込みが0になります。</li>
+<li><strong>細胞価格の「＋（プラス）」</strong>：細胞の値段がその分だけ<strong>上がる</strong>と、もうけの見込みが0になります。</li></ul>
+<p class="ex">${ex("ドグドラ",D)}<br>${ex("バンバジャ",B)}</p>
+<p>つまり、<strong>%の数字が小さいほど「余裕」が少なく</strong>、相場が少し動いただけで赤字側に傾きます。<strong>数字が大きいほど余裕があり</strong>、相場が多少動いても黒字を保ちやすくなります。</p>`;
   const nd=needRuns(D,.1),nb=needRuns(B,.1);
   const say=(name,n)=>n===Infinity?`${name}は期待値がマイナスなので、続けるほど赤字が確実になります。`:n<=1?`${name}は1回目から赤字確率10%以下です。`:`${name}は約${n}回続けて、ようやく累計の赤字確率が10%を切ります（約${n*(name==="ドグドラ"?D.N:B.N)}戦）。`;
   $("runText").textContent=say("ドグドラ",nd)+" "+say("バンバジャ",nb);
