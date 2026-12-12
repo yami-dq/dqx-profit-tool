@@ -176,12 +176,28 @@
           <button class="danger-line" onclick="resetAll()">現在モードの記録をリセット</button>
         </div>
         <div class="card backup-card">
+          <h2>別の端末と同期</h2>
+          <p class="backup-note">タブレットとスマホなど、2台で使っている人向けです。2台の<strong>飯の履歴</strong>を合わせます（価格の設定や途中の飯はそのままです）。</p>
+          <ol class="sync-steps">
+            <li>片方の端末で「同期用にコピー」を押す</li>
+            <li>Discordの自分あてのメッセージなどに貼る</li>
+            <li>もう片方の端末でその文字をコピーし、下の欄に貼って「同期する」を押す</li>
+            <li>両方をそろえたいときは、同期した端末で「同期用にコピー」を押し、最初の端末にも同じように貼る</li>
+          </ol>
+          <div class="backup-actions one"><button type="button" onclick="copyForSync()">同期用にコピー</button></div>
+          <textarea id="syncText" rows="3" placeholder="もう一方の端末でコピーした文字をここに貼り付けます" spellcheck="false" autocomplete="off" aria-label="同期用の文字"></textarea>
+          <div class="backup-actions one"><button type="button" class="strong" onclick="runSync()">同期する</button></div>
+          <div id="syncResult" class="sync-result" hidden></div>
+          <p class="backup-note small">修正した記録は新しい方に、削除した記録はもう一方でも削除されます。何回同期しても、記録が二重になることはありません。</p>
+        </div>
+
+        <div class="card backup-card">
           <h2>データのバックアップ</h2>
-          <p class="backup-note">機種変更やデータが消えたときのために、設定・今の記録・飯の履歴をまとめて書き出せます。書き出した文字はDiscordのメモなどに貼って保管してください。</p>
+          <p class="backup-note">機種変更やデータが消えたとき用です。設定・今の記録・飯の履歴をまとめて書き出し、そのまま元に戻せます。書き出した文字はDiscordのメモなどに貼って保管してください。</p>
           <div id="storageStatus" class="storage-status"></div>
           <div class="backup-actions"><button type="button" onclick="copyBackup()">バックアップをコピー</button><button type="button" onclick="saveBackupFile()">ファイルに保存</button></div>
           <label class="backup-label" for="backupText">復元するとき</label>
-          <textarea id="backupText" rows="3" placeholder="ここにバックアップの文字を貼り付けて「読み込む」を押します" spellcheck="false" autocomplete="off"></textarea>
+          <textarea id="backupText" rows="3" aria-label="バックアップの文字" placeholder="ここにバックアップの文字を貼り付けて「読み込む」を押します" spellcheck="false" autocomplete="off"></textarea>
           <div class="backup-actions"><button type="button" onclick="restoreBackupText()">貼り付けた内容を読み込む</button><label class="file-btn">ファイルから読み込む<input type="file" accept=".txt,.json,text/plain,application/json" onchange="restoreBackupFile(this)"></label></div>
         </div>
 
@@ -202,7 +218,7 @@
               <p class="about-note">本ツールは個人制作の非公式ツールであり、ゲーム運営・開発元とは関係ありません。</p>
             </div>
           </details>
-          <div class="app-version">DQX 輝晶獣 利益シミュレーター　v7.38</div>
+          <div class="app-version">DQX 輝晶獣 利益シミュレーター　v7.39</div>
         </section>
       </section>
 

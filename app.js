@@ -206,7 +206,7 @@ function undoReset(){
   const s=undoSnap; undoBar.classList.add("hidden"); clearTimeout(showUndo.timer); undoSnap=null; if(!s) return;
   const m=state.modes[s.mode];
   if(m.drops.length){ showToast("新しい入力があるため元に戻せません"); return; }
-  if(s.histId) writeHistory(loadHistory().filter(x=>x.id!==s.histId));
+  if(s.histId) removeHistory(s.histId);
   m.drops=s.drops; m.timing=s.timing; alignLaps(m);
   state.activeMode=s.mode; saveState(); render(); showToast("リセットを取り消しました");
 }
@@ -532,6 +532,33 @@ function writeHistory(list){
   catch(e){ showToast("履歴を保存できませんでした（端末の容量不足の可能性）"); return false; }
 }
 function addHistory(rec){ return writeHistory(loadHistory().concat([rec])); }
+// v7.39: 削除した記録のIDと日時。同期したときに相手の端末でも消し、復活させないために使う
+const DELETED_KEY="dqx-profit-history-deleted-v1";
+function loadDeleted(){ try{ const o=JSON.parse(localStorage.getItem(DELETED_KEY)||"{}"); return o&&typeof o==="object"&&!Array.isArray(o)?o:{}; }catch(e){ return {}; } }
+function writeDeleted(o){ try{ localStorage.setItem(DELETED_KEY,JSON.stringify(o)); }catch(e){} }
+function removeHistory(id){ const del=loadDeleted(); del[id]=Date.now(); writeDeleted(del); return writeHistory(loadHistory().filter(x=>x.id!==id)); }
+function recUpdated(r){ return r.up||r.at; }
+// 2台分の履歴を合わせる。同じ記録は新しく修正された方、削除された記録はどちらでも削除。何度・どちら向きに行っても同じ結果になる。
+function mergeHistory(remoteList,remoteDel){
+  const local=loadHistory(), del={...loadDeleted()};
+  for(const[id,t]of Object.entries(remoteDel||{})) if(typeof t==="number") del[id]=Math.max(del[id]||0,t);
+  const map=new Map(local.map(r=>[r.id,r]));
+  let added=0,updated=0;
+  for(const r of remoteList||[]){
+    if(!r||typeof r.id!=="string"||typeof r.at!=="number"||typeof r.profit!=="number"||del[r.id]) continue;
+    const cur=map.get(r.id);
+    if(!cur){ map.set(r.id,r); added++; }
+    else if(recUpdated(r)>recUpdated(cur)){ map.set(r.id,r); updated++; }
+  }
+  let removed=0; for(const id of [...map.keys()]) if(del[id]){ map.delete(id); removed++; }
+  const remoteIds=new Set((remoteList||[]).map(r=>r&&r.id));
+  const theyLack=[...map.values()].filter(r=>!remoteIds.has(r.id)||recUpdated(r)>recUpdated((remoteList||[]).find(x=>x&&x.id===r.id)||{at:0})).length
+    +Object.keys(loadDeleted()).filter(id=>!(remoteDel||{})[id]).length;
+  const list=[...map.values()].sort((a,b)=>a.at-b.at);
+  if(!writeHistory(list)) return null;
+  writeDeleted(del);
+  return {added,updated,removed,theyLack,total:list.length};
+}
 function summarizeRun(modeKey){
   const m=state.modes[modeKey], c=counts(m.drops), now=Date.now();
   const ts=timedStats(m), w=m.timing.mealStart?activeElapsed(m.timing,now):null, work=ts.n>0&&w>0?Math.round(w):null;
@@ -548,7 +575,7 @@ function deleteHistory(id){
   const list=loadHistory(), r=list.find(x=>x.id===id); if(!r) return;
   const d=new Date(r.at);
   if(!confirm(`${d.getMonth()+1}/${d.getDate()} ${MODE_SHORT[r.mode]||""} ${r.n}戦（${signedG(r.profit)}）の記録を削除しますか？\nこの操作は取り消せません。`)) return;
-  if(writeHistory(list.filter(x=>x.id!==id))){ showToast("記録を削除しました"); renderHistory(); }
+  if(removeHistory(id)){ showToast("記録を削除しました"); renderHistory(); }
 }
 function sumRecs(rs){
   return rs.reduce((s,r)=>{ s.profit+=r.profit; s.n+=r.n; s.meshi++; if(r.profit<0)s.loss++; if(r.work){s.work+=r.work;s.workProfit+=(r.workProfit??r.profit);}
@@ -606,7 +633,7 @@ function closeHistEdit(){ histEditModal.classList.add("hidden"); editId=null; }
 function editedRecord(){
   const r=loadHistory().find(x=>x.id===editId); if(!r) return null;
   const e=editValues(), n=e.c45+e.c75+e.core+e.wipe, profit=Math.round(profitFromCounts(e.c45,e.c75,e.core,e.wipe,r));
-  const out={...r,c45:e.c45,c75:e.c75,core:e.core,wipe:e.wipe,n,profit,work:e.work,ed:true};
+  const out={...r,c45:e.c45,c75:e.c75,core:e.core,wipe:e.wipe,n,profit,work:e.work,ed:true,up:Date.now()};
   const wasPartial=r.work&&r.workN!=null&&r.workN<r.n;
   const sameTime=e.work&&r.work&&Math.abs(e.work-r.work)<60000;
   if(!e.work){ out.workN=0; out.workProfit=null; }
@@ -657,7 +684,7 @@ function fromB64(b64){ const s=atob(b64), b=new Uint8Array(s.length); for(let i=
 function buildBackup(){
   saveState();
   let akaji=null; try{ akaji=JSON.parse(localStorage.getItem("akaji-explainer-v1")||"null"); }catch(e){}
-  return BACKUP_PREFIX+toB64(JSON.stringify({app:"dqx-profit",v:1,at:Date.now(),state:JSON.parse(localStorage.getItem(STORAGE_KEY)||"null"),history:loadHistory(),akaji}));
+  return BACKUP_PREFIX+toB64(JSON.stringify({app:"dqx-profit",v:1,at:Date.now(),state:JSON.parse(localStorage.getItem(STORAGE_KEY)||"null"),history:loadHistory(),deleted:loadDeleted(),akaji}));
 }
 function backupFileName(){ const d=new Date(); return `dqx-profit-backup-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}.txt`; }
 async function copyBackup(){
@@ -674,23 +701,37 @@ async function saveBackupFile(){
 }
 function parseBackup(text){
   const t=String(text||"").replace(/\s+/g,"");
-  if(!t.startsWith(BACKUP_PREFIX)) throw new Error("バックアップの文字ではないようです（DQXPROFIT1: で始まる文字を貼り付けてください）");
-  let o; try{ o=JSON.parse(fromB64(t.slice(BACKUP_PREFIX.length))); }catch(e){ throw new Error("バックアップの文字が途中で切れているか、壊れています"); }
+  if(!t.startsWith(BACKUP_PREFIX)) throw new Error("このアプリでコピーした文字ではないようです（DQXPROFIT1: で始まる文字を貼り付けてください）");
+  let o; try{ o=JSON.parse(fromB64(t.slice(BACKUP_PREFIX.length))); }catch(e){ throw new Error("貼り付けた文字が途中で切れているか、壊れています。もう一度コピーし直してください"); }
   if(!o||o.app!=="dqx-profit"||!Array.isArray(o.history)) throw new Error("このアプリのバックアップではないようです");
   return o;
 }
 function applyBackup(o){
-  const cur=loadHistory(), ids=new Set(cur.map(r=>r.id));
-  const add=o.history.filter(r=>r&&typeof r.at==="number"&&typeof r.profit==="number"&&!ids.has(r.id));
   const d=new Date(o.at||0);
-  if(!confirm(`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} に作ったバックアップを読み込みます。\n\n・飯の履歴：${o.history.length}件のうち、新しい${add.length}件を追加します（今ある履歴は消えません）\n・設定と今の周回記録：バックアップの内容に置き換わります\n\nよろしいですか？`)) return;
-  if(!writeHistory(cur.concat(add))) return;
+  if(!confirm(`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} に作ったバックアップを読み込みます。\n\n・飯の履歴：バックアップの${o.history.length}件と、今ある履歴を合わせます（今ある履歴は消えません）\n・設定と今の周回記録：バックアップの内容に置き換わります\n\n※2台の履歴をそろえたいだけなら「別の端末と同期」を使ってください（設定は置き換わりません）。\n\nよろしいですか？`)) return;
+  const res=mergeHistory(o.history,o.deleted); if(!res) return; const add={length:res.added};
   try{
     if(o.state) localStorage.setItem(STORAGE_KEY,JSON.stringify(o.state));
     if(o.akaji) localStorage.setItem("akaji-explainer-v1",JSON.stringify(o.akaji));
   }catch(e){ showToast("設定を書き込めませんでした（容量不足の可能性）"); return; }
   alert(`読み込みました。履歴を${add.length}件追加しました。`);
   location.reload();
+}
+// ---------- v7.39: 別の端末と同期（履歴だけを合わせる） ----------
+async function copyForSync(){
+  const text=buildBackup();
+  try{ await navigator.clipboard.writeText(text); showToast("コピーしました。もう一方の端末に貼り付けて「同期する」を押してください",3200); }
+  catch(e){ syncText.value=text; syncText.focus(); syncText.select(); showToast("自動でコピーできませんでした。欄の文字を長押しでコピーしてください",3200); }
+}
+function runSync(){
+  let o; try{ o=parseBackup(syncText.value); }catch(e){ showToast(e.message,3200); return; }
+  const res=mergeHistory(o.history,o.deleted); if(!res) return;
+  syncText.value="";
+  const parts=[]; if(res.added) parts.push(`${res.added}件追加`); if(res.updated) parts.push(`${res.updated}件更新`); if(res.removed) parts.push(`${res.removed}件削除`);
+  const head=parts.length?`同期しました：${parts.join("・")}。`:"この端末はすでに最新です。";
+  const tail=res.theyLack?`<br><strong>もう一方の端末には、まだこの端末の記録が反映されていません。</strong>この端末で「同期用にコピー」を押して、もう一方の端末に貼り付けてください。`:"<br>2台の履歴がそろいました。";
+  syncResult.innerHTML=head+tail; syncResult.hidden=false;
+  showToast(parts.length?head:"すでに最新です"); requestPersist().then(renderStorageStatus);
 }
 function restoreBackupText(){ try{ applyBackup(parseBackup(backupText.value)); }catch(e){ showToast(e.message); } }
 function restoreBackupFile(input){
