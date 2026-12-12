@@ -700,9 +700,12 @@ async function saveBackupFile(){
   showToast("バックアップファイルを保存しました");
 }
 function parseBackup(text){
-  const t=String(text||"").replace(/\s+/g,"");
-  if(!t.startsWith(BACKUP_PREFIX)) throw new Error("このアプリでコピーした文字ではないようです（DQXPROFIT1: で始まる文字を貼り付けてください）");
-  let o; try{ o=JSON.parse(fromB64(t.slice(BACKUP_PREFIX.length))); }catch(e){ throw new Error("貼り付けた文字が途中で切れているか、壊れています。もう一度コピーし直してください"); }
+  // v7.41: 貼り付け時にキーボードやアプリが先頭の「DQXPROFIT1:」を小文字・全角に変えても読めるように、
+  // 先頭の目印は使わず、本体（eyJ で始まる部分）を探して読む。
+  const t=String(text||"").normalize("NFKC").replace(/\s+/g,"");
+  const i=t.indexOf("eyJ"), body=i<0?"":(t.slice(i).match(/^[A-Za-z0-9+/=]+/)||[""])[0];
+  if(!body) throw new Error("このアプリでコピーした文字ではないようです。もう一度コピーし直して貼り付けてください");
+  let o; try{ o=JSON.parse(fromB64(body)); }catch(e){ throw new Error("貼り付けた文字が途中で切れているか、壊れています。もう一度コピーし直してください"); }
   if(!o||o.app!=="dqx-profit"||!Array.isArray(o.history)) throw new Error("このアプリのバックアップではないようです");
   return o;
 }
