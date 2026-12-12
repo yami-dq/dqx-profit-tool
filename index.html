@@ -24,6 +24,14 @@
       <button class="terms-btn" onclick="openTerms()" aria-label="利用規約・免責事項">規約</button>
     </header>
 
+    <div id="installHint" class="install-hint" hidden>
+      <strong>ホーム画面に追加して使うのがおすすめです</strong>
+      <p>ブラウザで開いたままだと、しばらく開かないあいだに記録が自動で消されることがあります。ホーム画面に追加したアプリなら消えにくくなります。</p>
+      <p>追加のしかた：<span class="hint-how"></span></p>
+      <p class="hint-sub">iPhoneでは、ブラウザとホーム画面のアプリで記録が別々になります。いつも同じ方から開いてください。</p>
+      <button type="button" onclick="dismissInstallHint()">閉じる</button>
+    </div>
+
     <div class="mode-switch">
       <button id="modeKisei" class="mode-btn active" onclick="setMode('kisei')">輝晶核</button>
       <button id="modeSenkisei" class="mode-btn" onclick="setMode('senkisei')">閃輝晶核</button>
@@ -32,6 +40,7 @@
     <nav class="tabbar">
       <button id="tabCounter" class="tab-btn active" onclick="setTab('counter')">周回</button>
       <button id="tabAnalysis" class="tab-btn" onclick="setTab('analysis')">利益分析</button>
+      <button id="tabHistory" class="tab-btn" onclick="setTab('history')">履歴</button>
       <button id="tabSettings" class="tab-btn" onclick="setTab('settings')">設定</button>
     </nav>
 
@@ -129,6 +138,25 @@
         </div>
       </section>
 
+      <section id="historyView" class="view hidden">
+        <div class="card compact-card">
+          <div class="month-nav"><button type="button" onclick="shiftHistMonth(-1)" aria-label="前の月">‹</button><strong id="histMonth">-</strong><button type="button" onclick="shiftHistMonth(1)" aria-label="次の月">›</button></div>
+          <div class="hist-filter"><button type="button" id="hfAll" onclick="setHistFilter('all')">すべて</button><button type="button" id="hfKisei" onclick="setHistFilter('kisei')">輝晶核</button><button type="button" id="hfSenkisei" onclick="setHistFilter('senkisei')">閃輝晶核</button></div>
+          <div class="hist-total"><span>この月の稼ぎ</span><strong id="histTotal">0 G</strong></div>
+          <div class="hist-stats" id="histStats"></div>
+          <div class="hist-alltime" id="histAll"></div>
+        </div>
+        <div class="card compact-card">
+          <div class="card-title-row"><h2>月別の稼ぎ</h2></div>
+          <div id="histMonths" class="hist-months"></div>
+        </div>
+        <div class="card compact-card">
+          <div class="card-title-row"><h2>この月の飯</h2><span id="histCount" class="pill">0飯</span></div>
+          <div id="histList" class="hist-list"></div>
+        </div>
+        <p class="chart-note hist-help">飯の記録は、周回タブの「リセット」で「履歴に保存してリセット」を選ぶと追加されます。利益は保存した時点の価格で計算され、あとで価格を変えても変わりません。</p>
+      </section>
+
       <section id="settingsView" class="view hidden">
         <div class="card">
           <h2>価格設定</h2>
@@ -146,6 +174,16 @@
           <label class="switch-row"><span>入力確認音</span><input id="soundEnabled" type="checkbox" onchange="setSoundEnabled(this.checked)" /></label>
           <button class="danger-line" onclick="resetAll()">現在モードの記録をリセット</button>
         </div>
+        <div class="card backup-card">
+          <h2>データのバックアップ</h2>
+          <p class="backup-note">機種変更やデータが消えたときのために、設定・今の記録・飯の履歴をまとめて書き出せます。書き出した文字はDiscordのメモなどに貼って保管してください。</p>
+          <div id="storageStatus" class="storage-status"></div>
+          <div class="backup-actions"><button type="button" onclick="copyBackup()">バックアップをコピー</button><button type="button" onclick="saveBackupFile()">ファイルに保存</button></div>
+          <label class="backup-label" for="backupText">復元するとき</label>
+          <textarea id="backupText" rows="3" placeholder="ここにバックアップの文字を貼り付けて「読み込む」を押します" spellcheck="false" autocomplete="off"></textarea>
+          <div class="backup-actions"><button type="button" onclick="restoreBackupText()">貼り付けた内容を読み込む</button><label class="file-btn">ファイルから読み込む<input type="file" accept=".txt,.json,text/plain,application/json" onchange="restoreBackupFile(this)"></label></div>
+        </div>
+
         <section class="about-section" aria-labelledby="about-app-title">
           <details class="about-details">
             <summary id="about-app-title">このアプリについて / プライバシー・データについて</summary>
@@ -153,7 +191,7 @@
               <h3>主な機能</h3>
               <p>輝晶獣・閃輝晶獣の周回記録、ドロップ集計、利益・実測時給・周回時間の計算、細胞価格による利益分析、わたあめ残り時間の確認などを行うための非公式ツールです。</p>
               <h3>データの保存</h3>
-              <p>戦闘履歴や設定値は、使用している端末のブラウザ内（localStorage）に保存されます。他の利用者と戦闘履歴や設定値が共有されることはありません。</p>
+              <p>戦闘履歴・飯の履歴・設定値は、使用している端末のブラウザ内（localStorage）に保存されます。他の利用者と共有されることはありません。設定タブの「データのバックアップ」で書き出し・復元ができます。</p>
               <h3>通信と個人情報</h3>
               <p>利益計算のために戦闘履歴や設定値を外部サーバーへ送信する仕組みはありません。GitHub Pagesはアプリ本体のファイル配信に使用しています。アカウント登録は不要で、名前やDQX IDなどの個人情報を入力する機能もありません。</p>
               <h3>計算結果について</h3>
@@ -163,7 +201,7 @@
               <p class="about-note">本ツールは個人制作の非公式ツールであり、ゲーム運営・開発元とは関係ありません。</p>
             </div>
           </details>
-          <div class="app-version">DQX 輝晶獣 利益シミュレーター　v7.36</div>
+          <div class="app-version">DQX 輝晶獣 利益シミュレーター　v7.37</div>
         </section>
       </section>
 
@@ -172,6 +210,15 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
+  <div id="resetModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+    <div class="modal-content reset-content">
+      <h2 id="resetTitle">この飯を終えてリセット</h2>
+      <p id="resetSummary"></p>
+      <button type="button" class="sheet-btn primary" onclick="confirmReset(true)">履歴に保存してリセット</button>
+      <button type="button" class="sheet-btn" onclick="confirmReset(false)">保存せずにリセット</button>
+      <button type="button" class="sheet-btn ghost" onclick="closeReset()">キャンセル</button>
+    </div>
+  </div>
   <div id="termsModal" class="modal hidden">
     <div class="modal-content">
       <button class="modal-close" onclick="closeTerms()">×</button>

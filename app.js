@@ -144,7 +144,21 @@ function addDrop(type){
   saveState(); playConfirmSound(); flashInput(type); render();
 }
 function undoLast(){ if(!currentMode().drops.length) return; const m=currentMode();m.drops.pop();m.timing.laps.pop();saveState();render(); }
-function resetRun(){ if(!confirm(`${currentMode().label} の今回の周回記録をリセットしますか？\n価格設定は残ります。`)) return; const m=currentMode();m.drops=[];m.timing={mealStart:null,battleStart:null,laps:[],cotton:[],mealEnd:null,pausedAt:null,pausedTotal:0}; saveState(); render(); }
+// v7.37: リセット時に「履歴に保存してリセット / 保存せずにリセット」を選ぶ
+function clearRun(m=currentMode()){ m.drops=[];m.timing={mealStart:null,battleStart:null,laps:[],cotton:[],mealEnd:null,pausedAt:null,pausedTotal:0}; saveState(); render(); }
+function resetRun(){
+  const m=currentMode();
+  if(!m.drops.length){ if(!confirm(`${m.label} の計測をリセットしますか？\n（戦闘の記録はまだないので、履歴には保存されません）`)) return; clearRun(m); return; }
+  const r=summarizeRun(state.activeMode);
+  resetSummary.innerHTML=`${m.label}　${r.n}戦<br>利益 <strong class="${r.profit>=0?"hist-pos":"hist-neg"}">${signedG(r.profit)}</strong>${r.work?`　作業時間 ${fmtLong(r.work)}`:""}<br>価格設定は残ります。`;
+  resetModal.classList.remove("hidden");
+}
+function closeReset(){ resetModal.classList.add("hidden"); }
+function confirmReset(save){
+  const m=currentMode();
+  if(save){ if(!addHistory(summarizeRun(state.activeMode))){ return; } showToast("履歴に保存しました"); requestPersist().then(renderStorageStatus); }
+  closeReset(); clearRun(m);
+}
 function resetAll(){ resetRun(); }
 function updatePrices(){ const m=currentMode(); m.prices.core=+corePrice.value||0; m.prices.fragment=+fragmentPrice.value||0; m.prices.cell=+cellPrice.value||0; saveState(); renderAnalysis(); }
 function updateTarget(){ currentMode().targetProfit=Math.max(0,+targetProfit.value||0); saveState(); renderAnalysis(); }
@@ -162,7 +176,7 @@ function showToast(msg){ const t=document.getElementById("toast"); t.textContent
 function render(){
   const m=currentMode(), c=counts();
   modeKisei.classList.toggle("active",state.activeMode==="kisei"); modeSenkisei.classList.toggle("active",state.activeMode==="senkisei");
-  for(const tab of ["counter","analysis","settings"]){ document.getElementById(`${tab}View`).classList.toggle("hidden",state.activeTab!==tab); document.getElementById(`tab${tab[0].toUpperCase()+tab.slice(1)}`).classList.toggle("active",state.activeTab===tab); }
+  for(const tab of ["counter","analysis","history","settings"]){ document.getElementById(`${tab}View`).classList.toggle("hidden",state.activeTab!==tab); document.getElementById(`tab${tab[0].toUpperCase()+tab.slice(1)}`).classList.toggle("active",state.activeTab===tab); }
   count45.textContent=c["45"];count75.textContent=c["75"];countCore.textContent=c.core;countWipe.textContent=c.wipe;
   const rounds=startedBattles(m.drops), profit=Math.round(currentActualProfit(m));
   roundCount.textContent=rounds;
@@ -170,7 +184,7 @@ function render(){
   currentProfit.classList.toggle("positive",profit>0);
   currentProfit.classList.toggle("negative",profit<0);
   const last=m.drops.at(-1), lap=m.timing.laps.at(-1); lastInput.textContent=last?`直前：${labelFor(last)} ✓${lap!=null?`　${fmtDuration(lap)}`:""}`:"直前：なし"; renderTiming();
-  renderAnalysis(); renderSettings();
+  renderAnalysis(); renderSettings(); if(state.activeTab==="history") renderHistory();
 }
 
 function renderTiming(){
@@ -447,9 +461,146 @@ async function shareProfitChart(){
 function openTerms(){termsModal.classList.remove("hidden")}function closeTerms(){termsModal.classList.add("hidden")}
 
 corePrice.addEventListener("input",updatePrices);fragmentPrice.addEventListener("input",updatePrices);cellPrice.addEventListener("input",updatePrices);targetProfit.addEventListener("input",updateTarget);
-window.addEventListener("click",e=>{if(e.target===termsModal)closeTerms()});document.addEventListener("keydown",e=>{if(e.key==="Escape")closeTerms()});
+window.addEventListener("click",e=>{if(e.target===termsModal)closeTerms();if(e.target===resetModal)closeReset()});document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeTerms();closeReset()}});
 if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js"));
+// ---------- v7.37: 飯の履歴（月別の稼ぎ） ----------
+// 履歴は周回データとは別のキーに、リセット時に1飯1件だけ保存する（周回中の入力は重くならない）。
+const HISTORY_KEY="dqx-profit-history-v1";
+const MODE_SHORT={kisei:"輝晶核",senkisei:"閃輝晶核"};
+let historyCache=null;
+const hist={year:new Date().getFullYear(),month:new Date().getMonth(),filter:"all"};
+function loadHistory(){
+  if(historyCache) return historyCache;
+  try{ const a=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]"); historyCache=Array.isArray(a)?a.filter(r=>r&&typeof r.at==="number"&&typeof r.profit==="number"):[]; }catch(e){ historyCache=[]; }
+  return historyCache;
+}
+function writeHistory(list){
+  try{ localStorage.setItem(HISTORY_KEY,JSON.stringify(list)); historyCache=list; return true; }
+  catch(e){ showToast("履歴を保存できませんでした（端末の容量不足の可能性）"); return false; }
+}
+function addHistory(rec){ return writeHistory(loadHistory().concat([rec])); }
+function summarizeRun(modeKey){
+  const m=state.modes[modeKey], c=counts(m.drops), now=Date.now();
+  const work=m.timing.mealStart?activeElapsed(m.timing,now):null;
+  return {id:now.toString(36)+"-"+Math.random().toString(36).slice(2,7),at:now,mode:modeKey,n:m.drops.length,
+    c45:c["45"],c75:c["75"],core:c.core,wipe:c.wipe,profit:Math.round(currentActualProfit(m)),
+    work:work!=null&&work>0?Math.round(work):null,pc:m.prices.core,pl:m.prices.cell,sale:m.saleMethod,meals:m.mealRuns};
+}
+function signedG(v){ return `${v>0?"+":v<0?"−":""}${yen.format(Math.abs(Math.round(v)))} G`; }
+function fmtLong(ms){ if(!ms) return "-"; const min=Math.round(ms/60000),h=Math.floor(min/60),m=min%60; return h?`${h}時間${m}分`:`${m}分`; }
+function monthKey(t){ const d=new Date(t); return d.getFullYear()*12+d.getMonth(); }
+function shiftHistMonth(d){ let k=hist.year*12+hist.month+d; hist.year=Math.floor(k/12); hist.month=k%12; renderHistory(); }
+function setHistFilter(f){ hist.filter=f; renderHistory(); }
+function deleteHistory(id){
+  const list=loadHistory(), r=list.find(x=>x.id===id); if(!r) return;
+  const d=new Date(r.at);
+  if(!confirm(`${d.getMonth()+1}/${d.getDate()} ${MODE_SHORT[r.mode]||""} ${r.n}戦（${signedG(r.profit)}）の記録を削除しますか？\nこの操作は取り消せません。`)) return;
+  if(writeHistory(list.filter(x=>x.id!==id))){ showToast("記録を削除しました"); renderHistory(); }
+}
+function sumRecs(rs){
+  return rs.reduce((s,r)=>{ s.profit+=r.profit; s.n+=r.n; s.meshi++; if(r.profit<0)s.loss++; if(r.work){s.work+=r.work;s.workProfit+=r.profit;}
+    s.frag+=r.c45*45+r.c75*75; s.core+=r.core; return s; },{profit:0,n:0,meshi:0,loss:0,work:0,workProfit:0,frag:0,core:0});
+}
+function renderHistory(){
+  if(!document.getElementById("historyView")) return;
+  const all=loadHistory().filter(r=>hist.filter==="all"||r.mode===hist.filter);
+  const key=hist.year*12+hist.month, now=new Date(), nowKey=now.getFullYear()*12+now.getMonth();
+  const recs=all.filter(r=>monthKey(r.at)===key).sort((a,b)=>b.at-a.at);
+  const s=sumRecs(recs), tot=sumRecs(all);
+  histMonth.textContent=`${hist.year}年${hist.month+1}月`;
+  for(const[f,id]of[["all","hfAll"],["kisei","hfKisei"],["senkisei","hfSenkisei"]]) document.getElementById(id).classList.toggle("active",hist.filter===f);
+  histTotal.textContent=signedG(s.profit); histTotal.className=s.profit>0?"hist-pos":s.profit<0?"hist-neg":"";
+  const cores=s.core+s.frag/99;
+  histStats.innerHTML=[
+    ["飯の数",`${s.meshi}飯`],["戦闘数",`${yen.format(s.n)}戦`],
+    ["1飯の平均",s.meshi?signedG(s.profit/s.meshi):"-"],["赤字の飯",s.meshi?`${s.loss}飯（${Math.round(s.loss/s.meshi*100)}%）`:"-"],
+    ["作業時間",s.work?fmtLong(s.work):"-"],["平均時給",s.work?`${signedG(s.workProfit*3600000/s.work)}/h`:"-"],
+    ["獲得核（換算）",s.meshi?`${cores.toFixed(1)}個`:"-"],["核ドロップ",`${s.core}個`]
+  ].map(([a,b])=>`<div><span>${a}</span><strong>${b}</strong></div>`).join("");
+  histAll.innerHTML=tot.meshi?`全期間の累計　<strong>${signedG(tot.profit)}</strong>（${tot.meshi}飯・${yen.format(tot.n)}戦）`:"まだ履歴がありません";
+  // 月別（データのある月、新しい順に最大12か月）
+  const byMonth=new Map(); for(const r of all){ const k=monthKey(r.at); byMonth.set(k,(byMonth.get(k)||0)+r.profit); }
+  const months=[...byMonth.entries()].sort((a,b)=>b[0]-a[0]).slice(0,12), mx=Math.max(1,...months.map(x=>Math.abs(x[1])));
+  histMonths.innerHTML=months.length?months.map(([k,v])=>`<button type="button" class="hist-month-row${k===key?" current":""}" onclick="hist.year=${Math.floor(k/12)};hist.month=${k%12};renderHistory()"><span>${Math.floor(k/12)}年${k%12+1}月</span><span class="bar"><i class="${v<0?"neg":""}" style="width:${Math.max(2,Math.abs(v)/mx*100).toFixed(1)}%"></i></span><b class="${v>0?"hist-pos":v<0?"hist-neg":""}">${signedG(v)}</b></button>`).join(""):'<div class="hist-empty">まだ履歴がありません</div>';
+  histCount.textContent=`${recs.length}飯`;
+  histList.innerHTML=recs.length?recs.map(r=>{ const d=new Date(r.at), hh=String(d.getHours()).padStart(2,"0"), mm=String(d.getMinutes()).padStart(2,"0");
+    return `<div class="hist-row"><span class="when">${d.getMonth()+1}/${d.getDate()} ${hh}:${mm}　${MODE_SHORT[r.mode]||""}<span class="sub">${r.n}戦（45:${r.c45} / 75:${r.c75} / 核:${r.core}${r.wipe?` / 全滅:${r.wipe}`:""}）${r.work?`・${fmtLong(r.work)}`:""}</span></span><span class="amt ${r.profit>0?"hist-pos":r.profit<0?"hist-neg":""}">${signedG(r.profit)}</span><button type="button" class="del" aria-label="この記録を削除" onclick="deleteHistory('${String(r.id).replace(/[^\w-]/g,"")}')">×</button></div>`; }).join("")
+    :`<div class="hist-empty">${key>nowKey?"この月はまだ来ていません":"この月の記録はありません"}</div>`;
+}
+
+// ---------- v7.37: 保存の保護（persist）とホーム画面への案内 ----------
+async function requestPersist(){
+  try{ if(!navigator.storage||!navigator.storage.persist) return null; if(await navigator.storage.persisted()) return true; return await navigator.storage.persist(); }catch(e){ return null; }
+}
+async function renderStorageStatus(){
+  const el=document.getElementById("storageStatus"); if(!el) return;
+  let p=null; try{ if(navigator.storage&&navigator.storage.persisted) p=await navigator.storage.persisted(); }catch(e){}
+  el.textContent=p===true?"✓ この端末では、記録が自動で消されないよう保護されています。念のため、ときどきバックアップも取っておくと安心です。"
+    :p===false?"この端末では、記録の保護がまだ許可されていません。ホーム画面に追加して使うと許可されやすくなります。念のためバックアップを取っておきましょう。"
+    :"このブラウザは記録の保護に対応していません。ときどきバックアップを取っておきましょう。";
+}
+const HINT_KEY="dqx-profit-install-hint";
+function isStandalone(){ return (window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true; }
+function initInstallHint(){
+  const el=document.getElementById("installHint"); if(!el) return;
+  const ua=navigator.userAgent, android=/Android/.test(ua), ios=!android&&(/iPhone|iPad|iPod/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1));
+  let dismissed=0; try{ dismissed=+localStorage.getItem(HINT_KEY)||0; }catch(e){}
+  if(isStandalone()||!(ios||android)||Date.now()-dismissed<14*864e5){ el.hidden=true; return; }
+  el.querySelector(".hint-how").textContent=ios?"画面下の共有ボタン（四角に上向きの矢印）→「ホーム画面に追加」":"右上のメニュー（︙）→「ホーム画面に追加」または「アプリをインストール」";
+  el.hidden=false;
+}
+function dismissInstallHint(){ try{ localStorage.setItem(HINT_KEY,String(Date.now())); }catch(e){} installHint.hidden=true; }
+
+// ---------- v7.37: バックアップと復元 ----------
+const BACKUP_PREFIX="DQXPROFIT1:";
+function toB64(str){ const b=new TextEncoder().encode(str); let s=""; for(let i=0;i<b.length;i+=0x8000) s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000)); return btoa(s); }
+function fromB64(b64){ const s=atob(b64), b=new Uint8Array(s.length); for(let i=0;i<s.length;i++) b[i]=s.charCodeAt(i); return new TextDecoder().decode(b); }
+function buildBackup(){
+  saveState();
+  let akaji=null; try{ akaji=JSON.parse(localStorage.getItem("akaji-explainer-v1")||"null"); }catch(e){}
+  return BACKUP_PREFIX+toB64(JSON.stringify({app:"dqx-profit",v:1,at:Date.now(),state:JSON.parse(localStorage.getItem(STORAGE_KEY)||"null"),history:loadHistory(),akaji}));
+}
+function backupFileName(){ const d=new Date(); return `dqx-profit-backup-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}.txt`; }
+async function copyBackup(){
+  const text=buildBackup();
+  try{ await navigator.clipboard.writeText(text); showToast(`コピーしました（履歴${loadHistory().length}件）。Discordのメモなどに貼って保管してください`); }
+  catch(e){ backupText.value=text; backupText.focus(); backupText.select(); showToast("自動でコピーできませんでした。欄の文字を長押しでコピーしてください"); }
+  requestPersist().then(renderStorageStatus);
+}
+async function saveBackupFile(){
+  const text=buildBackup(), file=new File([text],backupFileName(),{type:"text/plain"});
+  try{ if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:"培養利益計算のバックアップ"}); return; } }catch(e){ if(e.name==="AbortError") return; }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(file); a.download=file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  showToast("バックアップファイルを保存しました");
+}
+function parseBackup(text){
+  const t=String(text||"").replace(/\s+/g,"");
+  if(!t.startsWith(BACKUP_PREFIX)) throw new Error("バックアップの文字ではないようです（DQXPROFIT1: で始まる文字を貼り付けてください）");
+  let o; try{ o=JSON.parse(fromB64(t.slice(BACKUP_PREFIX.length))); }catch(e){ throw new Error("バックアップの文字が途中で切れているか、壊れています"); }
+  if(!o||o.app!=="dqx-profit"||!Array.isArray(o.history)) throw new Error("このアプリのバックアップではないようです");
+  return o;
+}
+function applyBackup(o){
+  const cur=loadHistory(), ids=new Set(cur.map(r=>r.id));
+  const add=o.history.filter(r=>r&&typeof r.at==="number"&&typeof r.profit==="number"&&!ids.has(r.id));
+  const d=new Date(o.at||0);
+  if(!confirm(`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} に作ったバックアップを読み込みます。\n\n・飯の履歴：${o.history.length}件のうち、新しい${add.length}件を追加します（今ある履歴は消えません）\n・設定と今の周回記録：バックアップの内容に置き換わります\n\nよろしいですか？`)) return;
+  if(!writeHistory(cur.concat(add))) return;
+  try{
+    if(o.state) localStorage.setItem(STORAGE_KEY,JSON.stringify(o.state));
+    if(o.akaji) localStorage.setItem("akaji-explainer-v1",JSON.stringify(o.akaji));
+  }catch(e){ showToast("設定を書き込めませんでした（容量不足の可能性）"); return; }
+  alert(`読み込みました。履歴を${add.length}件追加しました。`);
+  location.reload();
+}
+function restoreBackupText(){ try{ applyBackup(parseBackup(backupText.value)); }catch(e){ showToast(e.message); } }
+function restoreBackupFile(input){
+  const f=input.files&&input.files[0]; input.value=""; if(!f) return;
+  f.text().then(t=>applyBackup(parseBackup(t))).catch(e=>showToast(e.message||"ファイルを読み込めませんでした"));
+}
+
 loadState();saveState();render();
+initInstallHint(); requestPersist().then(renderStorageStatus);
 if(LIGHT_MQ&&LIGHT_MQ.addEventListener) LIGHT_MQ.addEventListener("change",()=>render());
 // Keep the whole-session stopwatch visible while measurement is running.
 setInterval(()=>{ if(state.activeTab==="counter" && currentMode().timing.mealStart && !currentMode().timing.mealEnd) renderTiming(); },250);
