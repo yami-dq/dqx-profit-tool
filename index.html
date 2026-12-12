@@ -86,6 +86,7 @@
             <div><span>実作業時間</span><strong id="mealTime">-</strong></div>
             <div><span>実測時給</span><strong id="hourlyProfit">-</strong></div>
           </div>
+          <p id="timingNote" class="timing-note" hidden></p>
         </div>
 
         <div class="card compact-card drop-chart-card">
@@ -154,7 +155,7 @@
           <div class="card-title-row"><h2>この月の飯</h2><span id="histCount" class="pill">0飯</span></div>
           <div id="histList" class="hist-list"></div>
         </div>
-        <p class="chart-note hist-help">飯の記録は、周回タブの「リセット」で「履歴に保存してリセット」を選ぶと追加されます。利益は保存した時点の価格で計算され、あとで価格を変えても変わりません。</p>
+        <p class="chart-note hist-help">飯の記録は、周回タブの「リセット」で「履歴に保存してリセット」を選ぶと追加されます。利益は保存した時点の価格で計算され、あとで価格を変えても変わりません。記録を押すと、数や作業時間を修正できます。</p>
       </section>
 
       <section id="settingsView" class="view hidden">
@@ -201,7 +202,7 @@
               <p class="about-note">本ツールは個人制作の非公式ツールであり、ゲーム運営・開発元とは関係ありません。</p>
             </div>
           </details>
-          <div class="app-version">DQX 輝晶獣 利益シミュレーター　v7.37</div>
+          <div class="app-version">DQX 輝晶獣 利益シミュレーター　v7.38</div>
         </section>
       </section>
 
@@ -214,11 +215,32 @@
     <div class="modal-content reset-content">
       <h2 id="resetTitle">この飯を終えてリセット</h2>
       <p id="resetSummary"></p>
+      <div id="resetWarn" class="reset-warn" hidden></div>
+      <label id="resetTimeRow" class="reset-time"><input type="checkbox" id="resetKeepTime" checked><span>作業時間も記録する<small>外すと、利益は記録して時給の計算からは外します</small></span></label>
       <button type="button" class="sheet-btn primary" onclick="confirmReset(true)">履歴に保存してリセット</button>
       <button type="button" class="sheet-btn" onclick="confirmReset(false)">保存せずにリセット</button>
       <button type="button" class="sheet-btn ghost" onclick="closeReset()">キャンセル</button>
     </div>
   </div>
+  <div id="histEditModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="histEditTitle">
+    <div class="modal-content reset-content">
+      <h2 id="histEditTitle">記録の修正</h2>
+      <p id="histEditWhen"></p>
+      <div class="edit-grid">
+        <label>45個<input type="number" id="edC45" inputmode="numeric" min="0" step="1" oninput="previewHistEdit()"></label>
+        <label>75個<input type="number" id="edC75" inputmode="numeric" min="0" step="1" oninput="previewHistEdit()"></label>
+        <label>核<input type="number" id="edCore" inputmode="numeric" min="0" step="1" oninput="previewHistEdit()"></label>
+        <label>全滅<input type="number" id="edWipe" inputmode="numeric" min="0" step="1" oninput="previewHistEdit()"></label>
+      </div>
+      <label class="edit-time">作業時間（分）<input type="number" id="edWork" inputmode="numeric" min="1" step="1" placeholder="記録なし" oninput="previewHistEdit()"></label>
+      <p class="edit-help">空にすると時間なし（時給の計算から外れます）。計測し忘れた飯も、ここに時間を入れると時給に入ります。</p>
+      <div id="histEditPreview" class="edit-preview"></div>
+      <button type="button" class="sheet-btn primary" onclick="saveHistEdit()">修正を保存</button>
+      <button type="button" class="sheet-btn" onclick="closeHistEdit()">キャンセル</button>
+      <button type="button" class="sheet-btn danger" onclick="deleteHistFromEdit()">この記録を削除</button>
+    </div>
+  </div>
+  <div id="undoBar" class="undo-bar hidden" role="status"><span id="undoMsg"></span><button type="button" onclick="undoReset()">元に戻す</button></div>
   <div id="termsModal" class="modal hidden">
     <div class="modal-content">
       <button class="modal-close" onclick="closeTerms()">×</button>

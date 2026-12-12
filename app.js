@@ -29,8 +29,22 @@ function loadState(){
       if(!p.modes?.[key]) continue;
       const old=p.modes[key];
       state.modes[key]={...state.modes[key],...old,prices:{...state.modes[key].prices,...(old.prices||{})},drops:Array.isArray(old.drops)?old.drops:[],timing:{...state.modes[key].timing,...(old.timing||{})}};
+      alignLaps(state.modes[key]);
     }
   }catch(e){}
+}
+// v7.38: ラップ（各戦闘の経過時間）を戦闘と同じ並びにそろえる。
+// 以前は「入力後に計測開始」でラップだけが消え、後ろの戦闘と番号がずれていた。ずれた分は先頭に「時間なし」を補う。
+function alignLaps(m){
+  const t=m.timing; if(!Array.isArray(t.laps)) t.laps=[];
+  const d=m.drops.length;
+  if(t.laps.length<d) t.laps=Array(d-t.laps.length).fill(null).concat(t.laps);
+  else if(t.laps.length>d) t.laps=t.laps.slice(0,d);
+}
+// 計測中に入力した戦闘だけを数える（時給と平均1戦時間はこの分で計算する）
+function timedStats(m=currentMode()){
+  let n=0,profit=0; m.drops.forEach((r,i)=>{ if(m.timing.laps[i]!=null){ n++; profit+=battleProfit({number:i+1,result:r},m); } });
+  return {n,profit};
 }
 function saveState(){ localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); }
 
@@ -127,7 +141,7 @@ function activeElapsed(t=currentMode().timing,now=Date.now()){
   return Math.max(0,end-t.mealStart-(t.pausedTotal||0));
 }
 function resumeTiming(t,now=Date.now()){ if(t.pausedAt!=null){ t.pausedTotal=(t.pausedTotal||0)+(now-t.pausedAt); t.pausedAt=null; } }
-function startBattle(){ const m=currentMode(), now=Date.now(); if(isMeasuring(m.timing)){showToast(isPaused(m.timing)?"一時停止中です（再開で続行）":"計測中です");return;} m.timing.mealStart=now;m.timing.mealEnd=null;m.timing.battleStart=null;m.timing.laps=[];m.timing.cotton=[];m.timing.pausedAt=null;m.timing.pausedTotal=0; saveState(); playConfirmSound(); render(); }
+function startBattle(){ const m=currentMode(), now=Date.now(); if(isMeasuring(m.timing)){showToast(isPaused(m.timing)?"一時停止中です（再開で続行）":"計測中です");return;} m.timing.mealStart=now;m.timing.mealEnd=null;m.timing.battleStart=null;m.timing.laps=m.drops.map(()=>null);m.timing.cotton=[];m.timing.pausedAt=null;m.timing.pausedTotal=0; saveState(); playConfirmSound(); render(); if(m.drops.length) showToast(`入力済みの${m.drops.length}戦は時間に含めず、ここからの戦闘で時給を計算します`,3600); }
 function togglePause(){
   const t=currentMode().timing, now=Date.now();
   if(!isMeasuring(t)){showToast("計測が始まっていません");return;}
@@ -150,14 +164,51 @@ function resetRun(){
   const m=currentMode();
   if(!m.drops.length){ if(!confirm(`${m.label} の計測をリセットしますか？\n（戦闘の記録はまだないので、履歴には保存されません）`)) return; clearRun(m); return; }
   const r=summarizeRun(state.activeMode);
-  resetSummary.innerHTML=`${m.label}　${r.n}戦<br>利益 <strong class="${r.profit>=0?"hist-pos":"hist-neg"}">${signedG(r.profit)}</strong>${r.work?`　作業時間 ${fmtLong(r.work)}`:""}<br>価格設定は残ります。`;
+  const partial=r.work&&r.workN<r.n;
+  resetSummary.innerHTML=`${m.label}　${r.n}戦<br>利益 <strong class="${r.profit>=0?"hist-pos":"hist-neg"}">${signedG(r.profit)}</strong>${r.work?`<br>作業時間 ${fmtLong(r.work)}${partial?`（計測していた${r.workN}戦分）`:""}　時給 ${signedG(r.workProfit*3600000/r.work)}/h`:""}<br>価格設定は残ります。`;
+  const odd=r.work?timeOddness(r):null;
+  resetWarn.hidden=!odd; if(odd) resetWarn.innerHTML=odd;
+  resetTimeRow.hidden=!r.work; resetKeepTime.checked=!odd;
   resetModal.classList.remove("hidden");
 }
 function closeReset(){ resetModal.classList.add("hidden"); }
 function confirmReset(save){
-  const m=currentMode();
-  if(save){ if(!addHistory(summarizeRun(state.activeMode))){ return; } showToast("履歴に保存しました"); requestPersist().then(renderStorageStatus); }
+  const key=state.activeMode, m=currentMode();
+  const snap={mode:key,drops:m.drops.slice(),timing:JSON.parse(JSON.stringify(m.timing)),histId:null};
+  if(save){
+    const rec=summarizeRun(key);
+    if(!resetKeepTime.checked||!rec.work){ rec.work=null; rec.workN=0; rec.workProfit=null; }
+    if(!addHistory(rec)) return;
+    snap.histId=rec.id; requestPersist().then(renderStorageStatus);
+  }
   closeReset(); clearRun(m);
+  showUndo(save?"履歴に保存してリセットしました":"保存せずにリセットしました",snap);
+}
+// 1戦あたりの時間がいつもと大きく違うときに理由を返す（自分の履歴が3件以上あればそれと比べる）
+function timeOddness(r){
+  const per=r.work/Math.max(1,r.workN);
+  const past=loadHistory().filter(x=>x.mode===r.mode&&x.work&&(x.workN??x.n)>0).map(x=>x.work/(x.workN??x.n)).sort((a,b)=>a-b);
+  let lo=40e3,hi=6*60e3,ref=null;
+  if(past.length>=3){ ref=past[Math.floor(past.length/2)]; lo=ref*.55; hi=ref*1.8; }
+  if(r.workN<3) return `<strong>計測していた戦闘が${r.workN}戦だけです。</strong>時給がぶれやすいので、時間は記録しないのがおすすめです。`;
+  if(per>=lo&&per<=hi) return null;
+  const usual=ref?`いつもは約${fmtDuration(ref)}`:`ふつうは1〜3分ほど`;
+  return per<lo?`<strong>1戦あたり${fmtDuration(per)}と、とても短くなっています</strong>（${usual}）。計測を始めたあとで前の戦闘をまとめて入力したなどで、時給が高く出すぎている可能性があります。`
+    :`<strong>1戦あたり${fmtDuration(per)}と、とても長くなっています</strong>（${usual}）。一時停止や計測終了の押し忘れで、時給が低く出すぎている可能性があります。`;
+}
+// リセットの取り消し（10秒間）
+let undoSnap=null;
+function showUndo(msg,snap){
+  undoSnap=snap; undoMsg.textContent=msg; undoBar.classList.remove("hidden");
+  clearTimeout(showUndo.timer); showUndo.timer=setTimeout(()=>{ undoBar.classList.add("hidden"); undoSnap=null; },10000);
+}
+function undoReset(){
+  const s=undoSnap; undoBar.classList.add("hidden"); clearTimeout(showUndo.timer); undoSnap=null; if(!s) return;
+  const m=state.modes[s.mode];
+  if(m.drops.length){ showToast("新しい入力があるため元に戻せません"); return; }
+  if(s.histId) writeHistory(loadHistory().filter(x=>x.id!==s.histId));
+  m.drops=s.drops; m.timing=s.timing; alignLaps(m);
+  state.activeMode=s.mode; saveState(); render(); showToast("リセットを取り消しました");
 }
 function resetAll(){ resetRun(); }
 function updatePrices(){ const m=currentMode(); m.prices.core=+corePrice.value||0; m.prices.fragment=+fragmentPrice.value||0; m.prices.cell=+cellPrice.value||0; saveState(); renderAnalysis(); }
@@ -171,7 +222,7 @@ function flashInput(type){
     setTimeout(()=>{el?.classList.remove("flash");btn?.classList.remove("pressed")},260);
   });
 }
-function showToast(msg){ const t=document.getElementById("toast"); t.textContent=msg;t.classList.remove("hidden");clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.add("hidden"),1800); }
+function showToast(msg,ms=1800){ const t=document.getElementById("toast"); t.textContent=msg;t.classList.remove("hidden");clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.add("hidden"),ms); }
 
 function render(){
   const m=currentMode(), c=counts();
@@ -194,7 +245,7 @@ function renderTiming(){
   battleTimer.classList.toggle("paused",paused);
   if(typeof pauseBtn!=="undefined"){ pauseBtn.textContent=paused?"再開":"一時停止"; pauseBtn.classList.toggle("resume",paused); pauseBtn.disabled=!isMeasuring(t); }
   mealTime.textContent=mealMs!=null?fmtDuration(mealMs):"-";
-  const battles=m.drops.length; avgBattleTime.textContent=(battles>0 && mealMs!=null)?fmtDuration(mealMs/battles):"-";
+  const ts=timedStats(m); avgBattleTime.textContent=(ts.n>0 && mealMs!=null)?fmtDuration(mealMs/ts.n):"-";
   const cottonVisible=state.activeMode==="senkisei";
   cottonBtn?.classList.toggle("hidden",!cottonVisible); cottonTimer?.classList.toggle("hidden",!cottonVisible); timerTools?.classList.toggle("no-cotton",!cottonVisible);
   if(cottonVisible){
@@ -206,7 +257,9 @@ function renderTiming(){
       cottonTimer.className=`cotton-timer ${remain<=0?"cotton-expired":remain<=3*60*1000?"cotton-warning":"cotton-active"}`;
     }
   }
-  const profit=currentActualProfit(m); hourlyProfit.textContent=(mealMs&&mealMs>0)?`${profit>=0?"+":"−"}${yen.format(Math.abs(Math.round(profit*3600000/mealMs)))} G/h`:"-";
+  hourlyProfit.textContent=(mealMs&&mealMs>0&&ts.n>0)?`${ts.profit>=0?"+":"−"}${yen.format(Math.abs(Math.round(ts.profit*3600000/mealMs)))} G/h`:"-";
+  const untimed=m.drops.length-ts.n, note=document.getElementById("timingNote");
+  if(note){ const show=!!t.mealStart&&untimed>0; note.hidden=!show; if(show) note.textContent=ts.n?`時給と平均1戦時間は、計測していた${ts.n}戦分で計算しています（計測していない${untimed}戦は含みません。利益には全部入っています）。`:`計測を始めてからの戦闘がまだないため、時給は出していません（計測前の${untimed}戦は時間に含みません）。`; }
 }
 function renderSettings(){ const m=currentMode();corePrice.value=m.prices.core;fragmentPrice.value=m.prices.fragment;cellPrice.value=m.prices.cell;soundEnabled.checked=state.soundEnabled;saleBazaar.classList.toggle("active",m.saleMethod==="bazaar");saleMoomon.classList.toggle("active",m.saleMethod==="moomon"); }
 function renderAnalysis(){
@@ -461,7 +514,7 @@ async function shareProfitChart(){
 function openTerms(){termsModal.classList.remove("hidden")}function closeTerms(){termsModal.classList.add("hidden")}
 
 corePrice.addEventListener("input",updatePrices);fragmentPrice.addEventListener("input",updatePrices);cellPrice.addEventListener("input",updatePrices);targetProfit.addEventListener("input",updateTarget);
-window.addEventListener("click",e=>{if(e.target===termsModal)closeTerms();if(e.target===resetModal)closeReset()});document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeTerms();closeReset()}});
+window.addEventListener("click",e=>{if(e.target===termsModal)closeTerms();if(e.target===resetModal)closeReset();if(e.target===histEditModal)closeHistEdit()});document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeTerms();closeReset();closeHistEdit()}});
 if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js"));
 // ---------- v7.37: 飯の履歴（月別の稼ぎ） ----------
 // 履歴は周回データとは別のキーに、リセット時に1飯1件だけ保存する（周回中の入力は重くならない）。
@@ -481,10 +534,10 @@ function writeHistory(list){
 function addHistory(rec){ return writeHistory(loadHistory().concat([rec])); }
 function summarizeRun(modeKey){
   const m=state.modes[modeKey], c=counts(m.drops), now=Date.now();
-  const work=m.timing.mealStart?activeElapsed(m.timing,now):null;
+  const ts=timedStats(m), w=m.timing.mealStart?activeElapsed(m.timing,now):null, work=ts.n>0&&w>0?Math.round(w):null;
   return {id:now.toString(36)+"-"+Math.random().toString(36).slice(2,7),at:now,mode:modeKey,n:m.drops.length,
     c45:c["45"],c75:c["75"],core:c.core,wipe:c.wipe,profit:Math.round(currentActualProfit(m)),
-    work:work!=null&&work>0?Math.round(work):null,pc:m.prices.core,pl:m.prices.cell,sale:m.saleMethod,meals:m.mealRuns};
+    work,workN:work?ts.n:0,workProfit:work?Math.round(ts.profit):null,pc:m.prices.core,pl:m.prices.cell,sale:m.saleMethod,meals:m.mealRuns};
 }
 function signedG(v){ return `${v>0?"+":v<0?"−":""}${yen.format(Math.abs(Math.round(v)))} G`; }
 function fmtLong(ms){ if(!ms) return "-"; const min=Math.round(ms/60000),h=Math.floor(min/60),m=min%60; return h?`${h}時間${m}分`:`${m}分`; }
@@ -498,7 +551,7 @@ function deleteHistory(id){
   if(writeHistory(list.filter(x=>x.id!==id))){ showToast("記録を削除しました"); renderHistory(); }
 }
 function sumRecs(rs){
-  return rs.reduce((s,r)=>{ s.profit+=r.profit; s.n+=r.n; s.meshi++; if(r.profit<0)s.loss++; if(r.work){s.work+=r.work;s.workProfit+=r.profit;}
+  return rs.reduce((s,r)=>{ s.profit+=r.profit; s.n+=r.n; s.meshi++; if(r.profit<0)s.loss++; if(r.work){s.work+=r.work;s.workProfit+=(r.workProfit??r.profit);}
     s.frag+=r.c45*45+r.c75*75; s.core+=r.core; return s; },{profit:0,n:0,meshi:0,loss:0,work:0,workProfit:0,frag:0,core:0});
 }
 function renderHistory(){
@@ -524,9 +577,55 @@ function renderHistory(){
   histMonths.innerHTML=months.length?months.map(([k,v])=>`<button type="button" class="hist-month-row${k===key?" current":""}" onclick="hist.year=${Math.floor(k/12)};hist.month=${k%12};renderHistory()"><span>${Math.floor(k/12)}年${k%12+1}月</span><span class="bar"><i class="${v<0?"neg":""}" style="width:${Math.max(2,Math.abs(v)/mx*100).toFixed(1)}%"></i></span><b class="${v>0?"hist-pos":v<0?"hist-neg":""}">${signedG(v)}</b></button>`).join(""):'<div class="hist-empty">まだ履歴がありません</div>';
   histCount.textContent=`${recs.length}飯`;
   histList.innerHTML=recs.length?recs.map(r=>{ const d=new Date(r.at), hh=String(d.getHours()).padStart(2,"0"), mm=String(d.getMinutes()).padStart(2,"0");
-    return `<div class="hist-row"><span class="when">${d.getMonth()+1}/${d.getDate()} ${hh}:${mm}　${MODE_SHORT[r.mode]||""}<span class="sub">${r.n}戦（45:${r.c45} / 75:${r.c75} / 核:${r.core}${r.wipe?` / 全滅:${r.wipe}`:""}）${r.work?`・${fmtLong(r.work)}`:""}</span></span><span class="amt ${r.profit>0?"hist-pos":r.profit<0?"hist-neg":""}">${signedG(r.profit)}</span><button type="button" class="del" aria-label="この記録を削除" onclick="deleteHistory('${String(r.id).replace(/[^\w-]/g,"")}')">×</button></div>`; }).join("")
+    const sid=String(r.id).replace(/[^\w-]/g,"");
+    return `<div class="hist-row"><button type="button" class="main when" onclick="openHistEdit('${sid}')">${d.getMonth()+1}/${d.getDate()} ${hh}:${mm}　${MODE_SHORT[r.mode]||""}${r.ed?'<span class="edited">修正済み</span>':""}<span class="sub">${r.n}戦（45:${r.c45} / 75:${r.c75} / 核:${r.core}${r.wipe?` / 全滅:${r.wipe}`:""}）${r.work?`・${fmtLong(r.work)}`:""}</span></button><span class="amt ${r.profit>0?"hist-pos":r.profit<0?"hist-neg":""}">${signedG(r.profit)}</span><button type="button" class="del" aria-label="この記録を削除" onclick="deleteHistory('${sid}')">×</button></div>`; }).join("")
     :`<div class="hist-empty">${key>nowKey?"この月はまだ来ていません":"この月の記録はありません"}</div>`;
 }
+
+// ---------- v7.38: 履歴の修正 ----------
+// 利益は保存時の価格（核・細胞・売り方）で計算し直す。計算式は battleProfit と同じ。
+function profitFromCounts(c45,c75,core,wipe,r){
+  const m=expectedModel(), fee=r.sale==="moomon"?1:.95;
+  return (core+(c45*45+c75*75)/m.exchangeRate)*r.pc*fee-(c45+c75+core+wipe)*(m.cellsPerMochi/m.resultsPerMochi)*r.pl;
+}
+let editId=null;
+function editValues(){
+  const v=x=>Math.max(0,Math.floor(+x.value||0));
+  const w=edWork.value.trim()===""?null:Math.round(+edWork.value*60000);
+  return {c45:v(edC45),c75:v(edC75),core:v(edCore),wipe:v(edWipe),work:w&&w>0?w:null};
+}
+function openHistEdit(id){
+  const r=loadHistory().find(x=>x.id===id); if(!r) return; editId=id;
+  const d=new Date(r.at);
+  histEditWhen.textContent=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}　${MODE_SHORT[r.mode]||""}　（核 ${yen.format(r.pc)} G / 細胞 ${yen.format(r.pl)} G / ${r.sale==="moomon"?"モーモン":"バザー"}で計算）`;
+  edC45.value=r.c45; edC75.value=r.c75; edCore.value=r.core; edWipe.value=r.wipe;
+  edWork.value=r.work?Math.round(r.work/60000):"";
+  previewHistEdit(); histEditModal.classList.remove("hidden");
+}
+function closeHistEdit(){ histEditModal.classList.add("hidden"); editId=null; }
+function editedRecord(){
+  const r=loadHistory().find(x=>x.id===editId); if(!r) return null;
+  const e=editValues(), n=e.c45+e.c75+e.core+e.wipe, profit=Math.round(profitFromCounts(e.c45,e.c75,e.core,e.wipe,r));
+  const out={...r,c45:e.c45,c75:e.c75,core:e.core,wipe:e.wipe,n,profit,work:e.work,ed:true};
+  const wasPartial=r.work&&r.workN!=null&&r.workN<r.n;
+  const sameTime=e.work&&r.work&&Math.abs(e.work-r.work)<60000;
+  if(!e.work){ out.workN=0; out.workProfit=null; }
+  else if(wasPartial&&sameTime){ out.workN=Math.min(r.workN,n); out.workProfit=r.workProfit; }   // 途中から計測した飯：時給は計測した分のまま
+  else { if(!sameTime) out.work=e.work; out.workN=n; out.workProfit=profit; }  // 時間を入れ直した＝飯全体の時間として扱う
+  if(sameTime) out.work=r.work;
+  return {before:r,after:out,partial:wasPartial&&sameTime};
+}
+function previewHistEdit(){
+  const x=editedRecord(); if(!x) return; const a=x.after;
+  histEditPreview.innerHTML=a.n?`${a.n}戦　利益 <strong class="${a.profit>0?"hist-pos":a.profit<0?"hist-neg":""}">${signedG(a.profit)}</strong>${a.profit!==x.before.profit?`（修正前 ${signedG(x.before.profit)}）`:""}<br>${a.work?`時給 ${signedG(a.workProfit*3600000/a.work)}/h${x.partial?`（計測していた${a.workN}戦分）<br><small>途中から計測した飯なので、時給は計測していた分のまま変わりません。作業時間を入れ直すと、飯全体の時間として計算し直します。</small>`:""}`:"時間なし（時給の計算に入りません）"}`
+    :"戦闘数が0になっています。記録を消す場合は「この記録を削除」を押してください。";
+}
+function saveHistEdit(){
+  const x=editedRecord(); if(!x) return closeHistEdit();
+  if(!x.after.n){ showToast("戦闘数が0です"); return; }
+  if(writeHistory(loadHistory().map(r=>r.id===editId?x.after:r))){ showToast("記録を修正しました"); closeHistEdit(); renderHistory(); }
+}
+function deleteHistFromEdit(){ const id=editId; closeHistEdit(); deleteHistory(id); }
 
 // ---------- v7.37: 保存の保護（persist）とホーム画面への案内 ----------
 async function requestPersist(){
